@@ -768,6 +768,15 @@ describe("ReceivePage — claim flow", () => {
       expect(screen.queryByText(/^claim anonymously$/i)).not.toBeInTheDocument();
     });
 
+    it("stores the link's expiresAt for an anonymous claim when the server provides one", async () => {
+      const expiresAt = Date.now() + 5 * 24 * 60 * 60 * 1000;
+      stubLink({ expiresAt });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      fireEvent.click(screen.getByText(/^claim anonymously$/i));
+      await waitFor(() => expect(saveLinkMock).toHaveBeenCalledWith("req123", expect.any(String), expiresAt, undefined));
+    });
+
     it('PIN "hide": no PIN input and the claim saves without a PIN', async () => {
       const fetchMock = stubLink({ claimPinPolicy: "hide" });
       renderAt("req123");

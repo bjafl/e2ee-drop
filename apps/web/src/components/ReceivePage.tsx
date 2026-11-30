@@ -674,10 +674,10 @@ function ClaimView({
       setError(claimError(res.status));
       return;
     }
-    // Permanent by default (the request-link flow has no fixed expiry) — a
-    // far-future expiry keeps useLocalLinks' own pruning from dropping it
-    // prematurely.
-    await saveLink(slug, encodeBase64(keyPair.secretKey), Date.now() + 365 * 24 * 60 * 60 * 1000, pinPolicy === "hide" ? undefined : pin || undefined);
+    // Request links expire server-side (link.expiresAt); keep the local key
+    // until then. Fall back to a far-future expiry for links without one so
+    // useLocalLinks' own pruning doesn't drop it prematurely.
+    await saveLink(slug, encodeBase64(keyPair.secretKey), link.expiresAt ?? Date.now() + 365 * 24 * 60 * 60 * 1000, pinPolicy === "hide" ? undefined : pin || undefined);
     const statusRes = await fetch(`/api/links/${slug}`);
     // No drop exists yet immediately after claiming, so this is a harmless
     // no-op today — called anyway for consistency with the main status-fetch
