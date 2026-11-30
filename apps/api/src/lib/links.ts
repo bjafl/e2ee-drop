@@ -422,6 +422,10 @@ export async function toLinkStatusResponse(
     ownerNote: link.ownerNote ?? undefined,
     retentionDays: link.retentionDays,
     expiresAt: link.expiresAt?.getTime(),
+    // Placeholders; Task 3 populates these properly.
+    claimLoginPolicy: null,
+    claimPinPolicy: null,
+    viewerIsOwner: false,
   };
   if (!link.ownerId) return base;
 

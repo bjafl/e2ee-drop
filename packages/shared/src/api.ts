@@ -44,9 +44,14 @@ export interface CreateCustomLinkRequest {
 }
 
 // New: sender-initiated "request a drop" flow (design spec §4.1).
+export type ClaimPolicy = "hide" | "require";
+
 export interface CreateRequestLinkRequest {
   ownerNote?: string;
   retentionDays?: number;
+  claimLoginPolicy?: ClaimPolicy | null;
+  claimPinPolicy?: ClaimPolicy | null;
+  expiresInHours?: number;
 }
 
 export interface CreateRequestLinkResponse {
@@ -108,6 +113,9 @@ export interface LinkStatusResponse {
   recipientEmailVerified?: boolean;
   recipientTotpEnabled?: boolean;
   recipientAllowContactRequests?: boolean;
+  claimLoginPolicy: ClaimPolicy | null;
+  claimPinPolicy: ClaimPolicy | null;
+  viewerIsOwner: boolean;
 }
 
 export interface LinkSummary {

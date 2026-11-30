@@ -143,6 +143,9 @@ const CLAIMED_LINK_RESPONSE = {
   isAnonymous: true,
   codewords: API_CODEWORDS,
   retentionDays: 7,
+  claimLoginPolicy: null,
+  claimPinPolicy: null,
+  viewerIsOwner: false,
 };
 
 const UNCLAIMED_LINK_RESPONSE = {
@@ -155,6 +158,9 @@ const UNCLAIMED_LINK_RESPONSE = {
   isAnonymous: false,
   codewords: [],
   retentionDays: 30,
+  claimLoginPolicy: null,
+  claimPinPolicy: null,
+  viewerIsOwner: false,
 };
 
 const DOWNLOAD_URL_RESPONSE = {

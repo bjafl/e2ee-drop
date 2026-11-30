@@ -64,6 +64,8 @@ function makeLink(overrides: Partial<Link> = {}): Link {
     revokedAt: null,
     ownerNote: null,
     lastSenderOpenedAt: null,
+    claimLoginPolicy: null,
+    claimPinPolicy: null,
     ...overrides,
   };
 }
@@ -162,6 +164,9 @@ describe("toLinkStatusResponse", () => {
     "ownerNote",
     "retentionDays",
     "expiresAt",
+    "claimLoginPolicy",
+    "claimPinPolicy",
+    "viewerIsOwner",
   ].sort();
 
   beforeEach(async () => {

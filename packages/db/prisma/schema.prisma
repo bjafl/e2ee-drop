@@ -132,6 +132,12 @@ model Link {
   // single-drop invariant. See design spec §2 for why this is separate from Drop.deliveryStatus.
   lastSenderOpenedAt DateTime?
 
+  // Sender-chosen claim policies for sender-initiated request links
+  // (spec 2026-11-30-send-link-claim-policies-design.md). null = no policy.
+  // "hide" is a UI-only hint; claimLoginPolicy "require" is enforced by POST /:slug/claim.
+  claimLoginPolicy String? // null | "hide" | "require"
+  claimPinPolicy   String? // null | "hide" | "require"
+
   // Replaces the old @@unique([ownerId, slug]) index's role in serving
   // owner-scoped queries (e.g. cascadeDeleteUserLinks' findMany by ownerId).
   @@index([ownerId])
