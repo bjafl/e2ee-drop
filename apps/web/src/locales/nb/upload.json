@@ -17,6 +17,7 @@
   "dropInstructions": "Dra og slipp filer her, eller klikk for å velge filer",
   "removeFile": "Fjern {{name}}",
   "retentionInfo": "Filer slettes automatisk {{days}} dager etter de er sendt.",
+  "retentionInfoWithExpiry": "Filer slettes {{days}} dager etter at de er sendt, eller når lenken utløper {{date}}, det som kommer først.",
   "encrypting": "Krypterer …",
   "uploading": "Laster opp …",
   "sendButton": "Send",

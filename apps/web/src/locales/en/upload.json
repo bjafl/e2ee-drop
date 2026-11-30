@@ -17,6 +17,7 @@
   "dropInstructions": "Drag and drop files here, or click to choose files",
   "removeFile": "Remove {{name}}",
   "retentionInfo": "Files will be automatically deleted {{days}} days after they're sent.",
+  "retentionInfoWithExpiry": "Files are deleted {{days}} days after they're sent, or when this link expires on {{date}}, whichever comes first.",
   "encrypting": "Encrypting…",
   "uploading": "Uploading…",
   "sendButton": "Send",

@@ -349,7 +349,14 @@ export function UploadPage() {
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">{t("retentionInfo", { days: link.retentionDays })}</p>
+        <p className="text-xs text-muted-foreground">
+          {link.expiresAt
+            ? t("retentionInfoWithExpiry", {
+                days: link.retentionDays,
+                date: new Date(link.expiresAt).toLocaleString(),
+              })
+            : t("retentionInfo", { days: link.retentionDays })}
+        </p>
         {isUploading && (
           <div className="space-y-2">
             <Progress value={encryptPercent}>
