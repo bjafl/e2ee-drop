@@ -1,12 +1,13 @@
 // apps/web/src/components/RegisterPage.tsx
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useAuth, RegisterError } from "@/hooks/useAuth";
 import { MIN_PASSWORD_LENGTH, isPasswordLongEnough } from "@/lib/passwordPolicy";
+import { safeReturnTo } from "@/lib/returnTo";
 import i18n from "@/i18n";
 import authEn from "@/locales/en/auth.json";
 import authNb from "@/locales/nb/auth.json";
@@ -17,6 +18,11 @@ i18n.addResourceBundle("nb", "auth", authNb, true, false);
 export function RegisterPage() {
   const { t } = useTranslation("auth");
   const { register } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Same contract as LoginPage: callers (e.g. the send-link claim view) pass
+  // `state: { returnTo }` so a new user lands back where they came from.
+  const returnTo = safeReturnTo((location.state as { returnTo?: unknown } | null)?.returnTo);
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [name, setName] = useState("");
@@ -41,7 +47,7 @@ export function RegisterPage() {
         case 409:
           return (
             <>
-              {t("register.errors.inUse")} <Link to="/login">{t("register.errors.inUseLink")}</Link>
+              {t("register.errors.inUse")} <Link to="/login" state={returnTo ? { returnTo } : undefined}>{t("register.errors.inUseLink")}</Link>
             </>
           );
         case 400:
@@ -84,14 +90,22 @@ export function RegisterPage() {
             <AlertDescription>{t("register.recoveryWarning")}</AlertDescription>
           </Alert>
           <p className="break-all rounded bg-muted p-2 font-mono text-sm">{recoveryCode}</p>
-          <Button onClick={() => setConfirmed(true)}>{t("register.recoveryConfirm")}</Button>
+          <Button
+            onClick={() => {
+              if (returnTo) {
+                navigate(returnTo, { replace: true });
+                return;
+              }
+              setConfirmed(true);
+            }}
+          >{t("register.recoveryConfirm")}</Button>
         </CardContent>
       </Card>
     );
   }
 
-  // Once the recovery code is confirmed there's nowhere established to send the
-  // user yet: this codebase has no logged-in "my account" landing page (that
+  // Without a returnTo, once the recovery code is confirmed there's nowhere
+  // established to send the user yet: this codebase has no logged-in "my account" landing page (that
   // arrives in Plan 3) and no page here uses useNavigate — CreateLinkPage and
   // UploadPage both end on a bare terminal message after success rather than
   // redirecting. We follow that same pattern deliberately rather than invent a
@@ -153,6 +167,11 @@ export function RegisterPage() {
             </p>
           </div>
           <Button type="submit">{t("register.submit")}</Button>
+          <p>
+            <Link to="/login" state={returnTo ? { returnTo } : undefined}>
+              {t("register.loginLink")}
+            </Link>
+          </p>
         </form>
       </CardContent>
     </Card>
