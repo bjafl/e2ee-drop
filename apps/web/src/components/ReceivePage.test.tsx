@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
 import nacl from "tweetnacl";
 import { decodeBase64, encodeBase64 } from "tweetnacl-util";
 import { CODEWORD_WORD_COUNT, deriveCodewords } from "@e2ee-drop/shared";
@@ -190,9 +191,18 @@ function renderAt(slug: string) {
     <MemoryRouter initialEntries={[`/receive/${slug}`]}>
       <Routes>
         <Route path="/receive/:slug" element={<ReceivePage />} />
+        <Route path="/register" element={<StateProbe />} />
+        <Route path="/login" element={<StateProbe />} />
       </Routes>
     </MemoryRouter>
   );
+}
+
+const RealURL = URL;
+
+function StateProbe() {
+  const state = useLocation().state as { returnTo?: string } | null;
+  return <p data-testid="return-to">{state?.returnTo}</p>;
 }
 
 // The words this page should show: derived locally from the given public
@@ -774,10 +784,38 @@ describe("ReceivePage — claim flow", () => {
       await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
       const button = screen.getByRole("button", { name: /^claim anonymously$/i });
       expect(button).toBeDisabled();
+      expect(screen.getByText(/pin required by the sender/i)).toBeInTheDocument();
       fireEvent.change(screen.getByPlaceholderText(/pin/i), { target: { value: "   " } });
       expect(button).toBeDisabled();
       fireEvent.change(screen.getByPlaceholderText(/pin/i), { target: { value: "1234" } });
       expect(button).toBeEnabled();
+    });
+
+    it("PIN hint is absent under none and hide", async () => {
+      stubLink({});
+      const { unmount } = renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      expect(screen.queryByText(/pin required by the sender/i)).not.toBeInTheDocument();
+      unmount();
+      stubLink({ claimPinPolicy: "hide" });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      expect(screen.queryByText(/pin required by the sender/i)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["Create account", "/register"],
+      ["Log in", "/login"],
+    ])("the %s link navigates to %s carrying returnTo state", async (name, path) => {
+      // The file-wide beforeEach replaces global URL with a plain object, which
+      // breaks `new URL` inside react-router's navigation; restore it here.
+      vi.stubGlobal("URL", RealURL);
+      stubLink({ claimLoginPolicy: "require" });
+      renderAt("req123");
+      const link = await screen.findByRole("link", { name: new RegExp(name, "i") });
+      expect(link).toHaveAttribute("href", path);
+      await userEvent.click(link);
+      expect(await screen.findByTestId("return-to")).toHaveTextContent("/receive/req123");
     });
 
     it.each([401, 403])('a %i claim response under "require" shows the specific login error', async (status) => {

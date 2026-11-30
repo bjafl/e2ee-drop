@@ -46,5 +46,6 @@
   "ownerNotice": "Dette er din egen send-lenke – del den med mottakeren.",
   "ownerNoticeLink": "Tilbake til send-lenken din",
   "loginRequiredExplanation": "Avsenderen har bedt deg logge inn eller opprette konto for å motta dette.",
-  "createAccount": "Opprett konto"
+  "createAccount": "Opprett konto",
+  "pinRequiredHint": "Avsenderen krever PIN"
 }

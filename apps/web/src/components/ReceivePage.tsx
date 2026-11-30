@@ -765,6 +765,7 @@ function ClaimView({
             </Alert>
             {pinPolicy !== "hide" && (
               <>
+                {pinRequired && <p className="text-xs font-medium">{t("pinRequiredHint")}</p>}
                 <input
                   type="password"
                   inputMode="numeric"

@@ -46,5 +46,6 @@
   "ownerNotice": "This is your own send link — share it with the recipient.",
   "ownerNoticeLink": "Back to your send link",
   "loginRequiredExplanation": "The sender has asked you to log in or create an account to receive this.",
-  "createAccount": "Create account"
+  "createAccount": "Create account",
+  "pinRequiredHint": "PIN required by the sender"
 }
