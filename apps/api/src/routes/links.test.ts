@@ -1636,6 +1636,14 @@ describe("link routes", () => {
         expect(res.statusCode).toBe(200);
       });
 
+      it("require login: an already-claimed link returns 409, not 401, to an anonymous claim", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner9", { claimLoginPolicy: "require" });
+        const user = await registerAndGetCookie(server, "policyclaimant9");
+        expect((await claim(server, slug, user.publicKey, user.cookies)).statusCode).toBe(200);
+        const res = await claim(server, slug, fakePublicKey("late-anon"));
+        expect(res.statusCode).toBe(409);
+      });
+
       it("hide login: anonymous claim still allowed", async () => {
         const { server, slug } = await makeOwnerAndLink("policyowner6", { claimLoginPolicy: "hide" });
         const res = await claim(server, slug, fakePublicKey("anon-hide"));
@@ -1648,7 +1656,7 @@ describe("link routes", () => {
         expect(before.json().claimLoginPolicy).toBe("hide");
         expect(before.json().claimPinPolicy).toBe("require");
 
-        await claim(server, slug, fakePublicKey("policy-claimant7"));
+        expect((await claim(server, slug, fakePublicKey("policy-claimant7"))).statusCode).toBe(200);
         const after = await server.inject({ method: "GET", url: `/api/links/${slug}` });
         expect(after.json().claimLoginPolicy).toBeNull();
         expect(after.json().claimPinPolicy).toBeNull();

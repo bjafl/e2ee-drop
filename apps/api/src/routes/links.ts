@@ -311,7 +311,7 @@ export function registerLinkRoutes(server: FastifyInstance): void {
       // "Require login" is the one claim policy that is a real guarantee: the key
       // must be the claimant's own account key, read from the DB (never trusted
       // from the client beyond comparing against it).
-      if (link.claimLoginPolicy === "require") {
+      if (link.recipientPublicKey === null && link.claimLoginPolicy === "require") {
         if (!request.user) return reply.status(401).send({ error: "Log in to activate this link" });
         const claimant = await prisma.user.findUnique({
           where: { id: request.user.id },
