@@ -116,6 +116,26 @@ From plan 3's final review:
 - `apps/web`: retention-days default pre-fill (`CreateLinkPage.tsx`, `NewLinkPage.tsx`, `RequestLinkPage.tsx`) is a hardcoded `1` matching `DROP_RETENTION_DAYS_DEFAULT`'s current value, disclosed in a comment as a stand-in since no API response exposes the real default before link creation. If that env var's default ever changes, these three hardcoded values need updating too, or a small backend endpoint should expose it.
 - `ReceivePage.tsx` (I8's fix): a sender's in-progress file selection is not preserved across the `/login` round-trip (would need e.g. IndexedDB caching of `File` objects — a materially larger change than the `returnTo` navigation fix that was in scope).
 
+## Send-link claim policies (feat/send-link-claim-policies)
+
+Shipped: a link-type chooser at `/links/new` (receive vs. send link); per-link claim policies on
+send links (`claimLoginPolicy` / `claimPinPolicy`: `hide` | `require`; a PIN policy is rejected
+when login is required); server-side enforcement of require-login at claim time and refusal of
+owner self-claims; send-link expiry (`expiresInHours`, 24h–30d, default 7 days) with the cleanup
+job widened to purge any expired link; and `returnTo` preserved through login and register so a
+claimant who must log in lands back on the claim view. Design:
+`docs/superpowers/specs/2026-11-30-send-link-claim-policies-design.md`.
+
+Deferred: spec §4.6 (showing the chosen policies on the sender side, e.g. in the link list/detail).
+
+Follow-ups tracked in GitHub: #10 (expiry for receive links) and #11 (audit of retention/expiry
+upper bounds).
+
+Known environment items, not caused by this feature: `apps/web` `tsc -b` fails on
+`InboxPage.test.tsx` (TS1294, `erasableSyntaxOnly` vs. a constructor parameter property; file
+untouched by this branch), so `pnpm --filter @e2ee-drop/web build` exits non-zero although
+`vite build` succeeds.
+
 ## Remaining plans
 
 All four plans this section was tracking (`account-verification-2fa`,
