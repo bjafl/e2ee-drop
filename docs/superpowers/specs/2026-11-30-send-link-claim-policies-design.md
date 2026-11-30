@@ -130,8 +130,9 @@ CAS. Today nothing stops this, and since there is no unclaim path one stray clic
 Applies only to unclaimed request links (recipient-initiated links always carry a key already,
 so the CAS rejects them anyway).
 
-Note `ClaimView` today only receives `slug`; it needs the `LinkStatusResponse` (or the policy
-fields + an "is owner" signal) passed in.
+`LinkStatusResponse` also gains `viewerIsOwner: boolean` (server-computed: authenticated caller
+=== `link.ownerId`), so `ClaimView` can render the owner state (§4.5) without knowing the owner's
+identity. `ClaimView` today only receives `slug`; it gets the `LinkStatusResponse` passed in.
 
 ### 4.4 Send-link form (`RequestLinkPage`)
 
@@ -196,11 +197,12 @@ after registering. (Verification is only required to *create* links.)
 
 Today a request link is created with `mode: "permanent"` and `expiresAt: null` — it never
 expires. The send-link form gets an **"Expires"** select:
-`1 hour / 24 hours / 7 days (default) / 30 days`. There is deliberately no "Never": no link may live
+`24 hours / 7 days (default) / 30 days`. There is deliberately no "Never": no link may live
 indefinitely (see issue #11).
 
 - API: `POST /api/links/request` accepts `expiresInHours: integer` (omitted = 168, i.e. 7 days;
-  allowed: 1 ≤ n ≤ 720; null rejected). Server computes `expiresAt`, which is therefore always set
+  allowed: 24 ≤ n ≤ 720; null rejected). The 24 h floor exists because `resolveRetentionDays`
+  floors the expiry window to whole days: a sub-day expiry would resolve retention to 0 days. Server computes `expiresAt`, which is therefore always set
   for new request links. Store as today's `expiresAt` column.
 - Retention: pass that `expiresAt` into `resolveRetentionDays` (as `/custom` does for one-time
   links), so drop retention can't outlive the link; the form's retention max follows the chosen
@@ -244,7 +246,7 @@ indefinitely (see issue #11).
 ## 7. Calls made by the spec author (confirm or change)
 
 - Owner-claim rejection applies to all request links, not only "require login".
-- Expiry presets and default (7 days); 30-day ceiling; no "Never" option (issue #11's principle).
+- Expiry presets and default (7 days); 24-hour floor (see §4.8); 30-day ceiling; no "Never" option (issue #11's principle).
 - Pre-existing request links with `expiresAt: null` are left as-is (no backfill); issue #11 covers them.
 - Expiry is per send link only; receive links unchanged.
 - "Create account" link also shown on the "none" login policy, not only "require".
@@ -254,5 +256,5 @@ indefinitely (see issue #11).
 - Exact component for the three-way controls (radio group vs segmented buttons) — follow
   whatever shadcn components the app already uses.
 - Exact copy wording (nb + en), within the honesty constraint in §4.4.
-- Whether §4.6 lands in this iteration.
+- §4.6 (showing policies on the sender's side) is deferred out of this iteration (plan author's call).
 - Which existing `/links/new` call sites should move to `/links/new/receive`.
