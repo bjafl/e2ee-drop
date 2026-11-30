@@ -8,5 +8,27 @@
   "success": "Lenke opprettet:",
   "sendPageHint": "Dette er din egen side — kom tilbake hit når mottakeren har tatt i bruk lenken under, for å faktisk sende filen.",
   "goToSendPage": "Gå til sendesiden din",
-  "errors": { "createFailed": "Kunne ikke opprette lenken. Prøv igjen." }
+  "errors": {
+    "createFailed": "Kunne ikke opprette lenken. Prøv igjen."
+  },
+  "loginPolicy": {
+    "legend": "Mottakers innlogging",
+    "choose": "La mottaker velge",
+    "hide": "Skjul innloggingsvalg",
+    "require": "Krev innlogging"
+  },
+  "pinPolicy": {
+    "legend": "PIN for mottakers lokale nøkkel",
+    "choose": "La mottaker velge",
+    "hide": "Skjul PIN",
+    "require": "Krev PIN",
+    "disabledHint": "PIN gjelder bare når mottakeren ikke logger inn."
+  },
+  "policyHelper": "Bare «Krev innlogging» håndheves av serveren; de andre valgene endrer hva mottakeren ser.",
+  "expiry": {
+    "label": "Utløper etter",
+    "h24": "24 timer",
+    "h168": "7 dager",
+    "h720": "30 dager"
+  }
 }

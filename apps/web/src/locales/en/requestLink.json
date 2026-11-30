@@ -8,5 +8,27 @@
   "success": "Link created:",
   "sendPageHint": "This is your own page — come back here once your recipient has claimed the link below, to actually send the file.",
   "goToSendPage": "Go to your send page",
-  "errors": { "createFailed": "Could not create that link. Please try again." }
+  "errors": {
+    "createFailed": "Could not create that link. Please try again."
+  },
+  "loginPolicy": {
+    "legend": "Recipient login",
+    "choose": "Let recipient choose",
+    "hide": "Hide login option",
+    "require": "Require login"
+  },
+  "pinPolicy": {
+    "legend": "PIN for the recipient's local key",
+    "choose": "Let recipient choose",
+    "hide": "Hide PIN",
+    "require": "Require PIN",
+    "disabledHint": "PIN only applies when the recipient doesn't log in."
+  },
+  "policyHelper": "Only “Require login” is enforced by the server; the other options change what the recipient sees.",
+  "expiry": {
+    "label": "Expires after",
+    "h24": "24 hours",
+    "h168": "7 days",
+    "h720": "30 days"
+  }
 }
