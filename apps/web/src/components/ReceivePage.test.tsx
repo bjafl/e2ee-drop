@@ -699,6 +699,100 @@ describe("ReceivePage — claim flow", () => {
     expect(saveLinkMock).not.toHaveBeenCalled();
   });
 
+  describe("sender claim policies", () => {
+    const stubLink = (overrides: Record<string, unknown>, claimStatus?: number) => {
+      const fetchMock = vi.fn((url: string) => {
+        if (url.toString().includes("/claim")) {
+          return Promise.resolve(
+            claimStatus
+              ? { ok: false, status: claimStatus, json: async () => ({ error: "x" }) }
+              : { ok: true, status: 200, json: async () => ({ claimed: true }) }
+          );
+        }
+        if (url.toString().includes("/mark-receiver-opened")) return Promise.resolve({ ok: true, json: async () => ({}) });
+        return Promise.resolve({ ok: true, json: async () => ({ ...UNCLAIMED_LINK_RESPONSE, ...overrides }) });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+
+    it("owner sees a notice with a link to /send/<slug> and no claim buttons", async () => {
+      authState.user = LOGGED_IN_USER;
+      stubLink({ viewerIsOwner: true });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/this is your own send link/i)).toBeInTheDocument());
+      expect(screen.getByRole("link", { name: /send link|share|manage|open/i })).toHaveAttribute("href", "/send/req123");
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("login policy null, logged out: Log in and Create account links carry returnTo, plus anonymous section", async () => {
+      stubLink({});
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByRole("link", { name: /create account/i })).toHaveAttribute("href", "/register"));
+      expect(screen.getByRole("link", { name: /log in/i })).toHaveAttribute("href", "/login");
+      expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument();
+    });
+
+    it('"hide", logged in: no account button, anonymous section present', async () => {
+      authState.user = LOGGED_IN_USER;
+      stubLink({ claimLoginPolicy: "hide" });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      expect(screen.queryByRole("button", { name: /claim with my account/i })).not.toBeInTheDocument();
+    });
+
+    it('"require", logged out: login + create account + explanation, no anonymous section', async () => {
+      stubLink({ claimLoginPolicy: "require" });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByRole("link", { name: /create account/i })).toBeInTheDocument());
+      expect(screen.getByRole("link", { name: /log in/i })).toBeInTheDocument();
+      expect(screen.getByText(/sender has asked you to log in or create an account/i)).toBeInTheDocument();
+      expect(screen.queryByText(/^claim anonymously$/i)).not.toBeInTheDocument();
+    });
+
+    it('"require", logged in: only the account button', async () => {
+      authState.user = LOGGED_IN_USER;
+      stubLink({ claimLoginPolicy: "require" });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByRole("button", { name: /claim with my account/i })).toBeInTheDocument());
+      expect(screen.queryByText(/^claim anonymously$/i)).not.toBeInTheDocument();
+    });
+
+    it('PIN "hide": no PIN input and the claim saves without a PIN', async () => {
+      const fetchMock = stubLink({ claimPinPolicy: "hide" });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      expect(screen.queryByPlaceholderText(/pin/i)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText(/^claim anonymously$/i));
+      await waitFor(() => expect(saveLinkMock).toHaveBeenCalledWith("req123", expect.any(String), expect.any(Number), undefined));
+      expect(calledUrls(fetchMock)).toContain("/api/links/req123/claim");
+    });
+
+    it('PIN "require": claim button disabled until a non-blank PIN is typed', async () => {
+      stubLink({ claimPinPolicy: "require" });
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      const button = screen.getByRole("button", { name: /^claim anonymously$/i });
+      expect(button).toBeDisabled();
+      fireEvent.change(screen.getByPlaceholderText(/pin/i), { target: { value: "   " } });
+      expect(button).toBeDisabled();
+      fireEvent.change(screen.getByPlaceholderText(/pin/i), { target: { value: "1234" } });
+      expect(button).toBeEnabled();
+    });
+
+    it.each([401, 403])('a %i claim response under "require" shows the specific login error', async (status) => {
+      authState.user = LOGGED_IN_USER;
+      stubLink({ claimLoginPolicy: "require" }, status);
+      renderAt("req123");
+      await waitFor(() => expect(screen.getByRole("button", { name: /claim with my account/i })).toBeInTheDocument());
+      fireEvent.click(screen.getByRole("button", { name: /claim with my account/i }));
+      await waitFor(() =>
+        expect(screen.getByText(/need to be logged in with your own account to activate this link/i)).toBeInTheDocument()
+      );
+      expect(screen.queryByText(/could not claim/i)).not.toBeInTheDocument();
+    });
+  });
+
   it("claims with the logged-in user's account public key, not a freshly generated one", async () => {
     authState.user = LOGGED_IN_USER;
     let claimed = false;

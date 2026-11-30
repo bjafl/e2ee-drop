@@ -40,6 +40,11 @@
     "storageUnavailable": "This browser can't save the decryption key (private browsing, or storage is blocked/full). Claiming anonymously here would leave the key only in this tab's memory, and this can't be undone — enable storage or use a different browser, then try again.",
     "messageAlreadyRevealed": "This message has already been revealed and is no longer available.",
     "messageDecryptFailed": "The message could not be decrypted — but it has already been permanently deleted from the server and cannot be recovered.",
-    "revealFailed": "Could not reveal the message. Please try again."
-  }
+    "revealFailed": "Could not reveal the message. Please try again.",
+    "loginRequired": "You need to be logged in with your own account to activate this link."
+  },
+  "ownerNotice": "This is your own send link — share it with the recipient.",
+  "ownerNoticeLink": "Back to your send link",
+  "loginRequiredExplanation": "The sender has asked you to log in or create an account to receive this.",
+  "createAccount": "Create account"
 }

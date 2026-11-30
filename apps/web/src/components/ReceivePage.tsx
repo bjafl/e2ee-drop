@@ -455,7 +455,7 @@ function ReceivePageForLink() {
   }
 
   if (mode === "claim") {
-    return <ClaimView slug={slug!} saveLink={saveLink} onClaimed={setLink} t={t} />;
+    return <ClaimView slug={slug!} link={link} saveLink={saveLink} onClaimed={setLink} t={t} />;
   }
 
   if (mode === "none") return <p>{t("errors.noLocalKey")}</p>;
@@ -624,11 +624,13 @@ function ReceivePageForLink() {
 // render it).
 function ClaimView({
   slug,
+  link,
   saveLink,
   onClaimed,
   t,
 }: {
   slug: string;
+  link: LinkStatusResponse;
   saveLink: (slug: string, privateKey: string, expiresAt: number, pin?: string) => Promise<void>;
   onClaimed: (link: LinkStatusResponse) => void;
   t: (key: string) => string;
@@ -636,6 +638,16 @@ function ClaimView({
   const { user } = useAuth();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const loginPolicy = link.claimLoginPolicy;
+  const pinPolicy = link.claimPinPolicy;
+  const showAccountOption = loginPolicy !== "hide";
+  const showAnonymousOption = loginPolicy !== "require";
+  // Under "require" login only the account path is offered; "hide" removes the
+  // account button/links (anonymous only).
+  const claimError = (status: number) =>
+    loginPolicy === "require" && (status === 401 || status === 403)
+      ? t("errors.loginRequired")
+      : t("errors.claimFailed");
 
   const claimAnonymously = async () => {
     setError(null);
@@ -659,13 +671,13 @@ function ClaimView({
       body: JSON.stringify({ recipientPublicKey: encodeBase64(keyPair.publicKey) }),
     });
     if (!res.ok) {
-      setError(t("errors.claimFailed"));
+      setError(claimError(res.status));
       return;
     }
     // Permanent by default (the request-link flow has no fixed expiry) — a
     // far-future expiry keeps useLocalLinks' own pruning from dropping it
     // prematurely.
-    await saveLink(slug, encodeBase64(keyPair.secretKey), Date.now() + 365 * 24 * 60 * 60 * 1000, pin || undefined);
+    await saveLink(slug, encodeBase64(keyPair.secretKey), Date.now() + 365 * 24 * 60 * 60 * 1000, pinPolicy === "hide" ? undefined : pin || undefined);
     const statusRes = await fetch(`/api/links/${slug}`);
     // No drop exists yet immediately after claiming, so this is a harmless
     // no-op today — called anyway for consistency with the main status-fetch
@@ -690,13 +702,31 @@ function ClaimView({
       body: JSON.stringify({ recipientPublicKey: user.publicKey }),
     });
     if (!res.ok) {
-      setError(t("errors.claimFailed"));
+      setError(claimError(res.status));
       return;
     }
     const statusRes = await fetch(`/api/links/${slug}`);
     fetch(`/api/links/${slug}/mark-receiver-opened`, { method: "POST" }).catch(() => {});
     onClaimed(await statusRes.json());
   };
+
+  if (link.viewerIsOwner) {
+    return (
+      <Card className="mx-auto mt-12 max-w-md">
+        <CardContent className="space-y-4 pt-6">
+          <p>{t("ownerNotice")}</p>
+          <p className="text-sm">
+            <Link to={`/send/${slug}`} className="underline">
+              {t("ownerNoticeLink")}
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const returnTo = { returnTo: `/receive/${slug}` };
+  const pinRequired = pinPolicy === "require";
 
   return (
     <Card className="mx-auto mt-12 max-w-md">
@@ -710,31 +740,48 @@ function ClaimView({
           </Alert>
         )}
         {user ? (
-          <Button onClick={claimWithAccount}>{t("claimWithAccount")}</Button>
+          showAccountOption && <Button onClick={claimWithAccount}>{t("claimWithAccount")}</Button>
         ) : (
-          <p className="text-sm">
-            <Link to="/login" state={{ returnTo: `/receive/${slug}` }} className="underline">
-              {t("logInToClaimWithAccount")}
-            </Link>
-          </p>
+          showAccountOption && (
+            <div className="space-y-1 text-sm">
+              {loginPolicy === "require" && <p>{t("loginRequiredExplanation")}</p>}
+              <p>
+                <Link to="/login" state={returnTo} className="underline">
+                  {t("logInToClaimWithAccount")}
+                </Link>
+              </p>
+              <p>
+                <Link to="/register" state={returnTo} className="underline">
+                  {t("createAccount")}
+                </Link>
+              </p>
+            </div>
+          )
         )}
-        <div className="space-y-2 border-t pt-4">
-          <Alert>
-            <AlertDescription>{t("anonymousClaimWarning")}</AlertDescription>
-          </Alert>
-          <input
-            type="password"
-            inputMode="numeric"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            placeholder={t("pinPlaceholder")}
-            className="w-full rounded border p-2 text-sm"
-          />
-          <p className="text-xs text-muted-foreground">{t("pinWarning")}</p>
-          <Button variant="secondary" onClick={claimAnonymously}>
-            {t("claimAnonymously")}
-          </Button>
-        </div>
+        {showAnonymousOption && (
+          <div className="space-y-2 border-t pt-4">
+            <Alert>
+              <AlertDescription>{t("anonymousClaimWarning")}</AlertDescription>
+            </Alert>
+            {pinPolicy !== "hide" && (
+              <>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder={t("pinPlaceholder")}
+                  required={pinRequired}
+                  className="w-full rounded border p-2 text-sm"
+                />
+                <p className="text-xs text-muted-foreground">{t("pinWarning")}</p>
+              </>
+            )}
+            <Button variant="secondary" onClick={claimAnonymously} disabled={pinRequired && pin.trim() === ""}>
+              {t("claimAnonymously")}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
