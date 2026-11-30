@@ -7,7 +7,10 @@ class MockEventSource {
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   close = vi.fn();
-  constructor(public url: string) {}
+  url: string;
+  constructor(url: string) {
+    this.url = url;
+  }
 }
 
 describe("InboxPage", () => {
