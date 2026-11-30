@@ -1,7 +1,7 @@
 // apps/api/src/lib/links.ts
 import { customAlphabet } from "nanoid";
 import { prisma, Prisma, type Link, type Drop } from "@e2ee-drop/db";
-import type { FileUploadStatus, DropSummary, LinkStatusResponse, LinkSummary } from "@e2ee-drop/shared";
+import type { FileUploadStatus, DropSummary, LinkStatusResponse, ClaimPolicy, LinkSummary } from "@e2ee-drop/shared";
 import { env } from "../env";
 import { resolveLocale, deriveCodewords } from "./codewords";
 import { deleteObject } from "./storage";
@@ -422,10 +422,10 @@ export async function toLinkStatusResponse(
     ownerNote: link.ownerNote ?? undefined,
     retentionDays: link.retentionDays,
     expiresAt: link.expiresAt?.getTime(),
-    // Placeholders; Task 3 populates these properly.
-    claimLoginPolicy: null,
-    claimPinPolicy: null,
-    viewerIsOwner: false,
+    // Claim policies only matter while the link is unclaimed.
+    claimLoginPolicy: link.recipientPublicKey === null ? (link.claimLoginPolicy as ClaimPolicy | null) : null,
+    claimPinPolicy: link.recipientPublicKey === null ? (link.claimPinPolicy as ClaimPolicy | null) : null,
+    viewerIsOwner: userId != null && userId === link.ownerId,
   };
   if (!link.ownerId) return base;
 

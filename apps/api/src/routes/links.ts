@@ -301,6 +301,27 @@ export function registerLinkRoutes(server: FastifyInstance): void {
       const link = await getLinkBySlug(request.params.slug);
       if (!link || (await isLinkInactive(link))) return reply.status(404).send({ error: "Link not found" });
 
+      // The initiator activating their own unclaimed link would bind it to their
+      // own key and permanently break the send session (no unclaim path), under
+      // any claim policy.
+      if (link.recipientPublicKey === null && request.user?.id === link.ownerId) {
+        return reply.status(403).send({ error: "You cannot activate your own link" });
+      }
+
+      // "Require login" is the one claim policy that is a real guarantee: the key
+      // must be the claimant's own account key, read from the DB (never trusted
+      // from the client beyond comparing against it).
+      if (link.claimLoginPolicy === "require") {
+        if (!request.user) return reply.status(401).send({ error: "Log in to activate this link" });
+        const claimant = await prisma.user.findUnique({
+          where: { id: request.user.id },
+          select: { publicKey: true },
+        });
+        if (!claimant || claimant.publicKey !== recipientPublicKey) {
+          return reply.status(403).send({ error: "This link must be activated with your account key" });
+        }
+      }
+
       const { count } = await prisma.link.updateMany({
         where: { id: link.id, recipientPublicKey: null },
         data: { recipientPublicKey },
