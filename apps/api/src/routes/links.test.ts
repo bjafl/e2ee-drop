@@ -1471,6 +1471,88 @@ describe("link routes", () => {
       const link = await prisma.link.findUniqueOrThrow({ where: { slug } });
       expect(link.ownerNote).toHaveLength(2000);
     });
+
+    describe("claim policies and expiry", () => {
+      const H = 3600_000;
+      async function setup(name: string) {
+        const server = buildServer();
+        const owner = await registerAndGetCookie(server, name);
+        await prisma.user.update({ where: { username: name }, data: { emailVerified: true } });
+        const post = (payload: Record<string, unknown>) =>
+          server.inject({ method: "POST", url: "/api/links/request", payload, cookies: owner.cookies });
+        return { server, post };
+      }
+
+      it("persists claim policies", async () => {
+        const { post } = await setup("reqpolicy1");
+        const res = await post({ claimLoginPolicy: "hide", claimPinPolicy: "require" });
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(link.claimLoginPolicy).toBe("hide");
+        expect(link.claimPinPolicy).toBe("require");
+      });
+
+      it("accepts null policies", async () => {
+        const { post } = await setup("reqpolicynull");
+        const res = await post({ claimLoginPolicy: null, claimPinPolicy: null });
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(link.claimLoginPolicy).toBeNull();
+        expect(link.claimPinPolicy).toBeNull();
+      });
+
+      it("defaults expiry to 168 hours", async () => {
+        const { post } = await setup("reqexpdefault");
+        const res = await post({});
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(Math.abs(link.expiresAt!.getTime() - (Date.now() + 168 * H))).toBeLessThan(60_000);
+      });
+
+      it("honours expiresInHours", async () => {
+        const { post } = await setup("reqexp24");
+        const res = await post({ expiresInHours: 24 });
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(Math.abs(link.expiresAt!.getTime() - (Date.now() + 24 * H))).toBeLessThan(60_000);
+      });
+
+      it.each([23, 721, 1.5, null, "24"])("rejects expiresInHours=%s", async (value) => {
+        const { post } = await setup("reqexpbad");
+        const res = await post({ expiresInHours: value });
+        expect(res.statusCode).toBe(400);
+      });
+
+      it("rejects require-login combined with a PIN policy", async () => {
+        const { post } = await setup("reqloginpin");
+        const res = await post({ claimLoginPolicy: "require", claimPinPolicy: "hide" });
+        expect(res.statusCode).toBe(400);
+      });
+
+      it("rejects unknown policy values", async () => {
+        const { post } = await setup("reqpolicybad");
+        expect((await post({ claimLoginPolicy: "maybe" })).statusCode).toBe(400);
+        expect((await post({ claimPinPolicy: "maybe" })).statusCode).toBe(400);
+      });
+
+      it("clamps retention to expiry", async () => {
+        const { post } = await setup("reqretclamp");
+        const res = await post({ expiresInHours: 24, retentionDays: 2 });
+        expect(res.statusCode).toBe(400);
+      });
+
+      it("expired request link cannot be claimed", async () => {
+        const { server, post } = await setup("reqexpired");
+        const { slug } = (await post({})).json();
+        await prisma.link.update({ where: { slug }, data: { expiresAt: new Date(Date.now() - 1000) } });
+        const res = await server.inject({
+          method: "POST",
+          url: `/api/links/${slug}/claim`,
+          payload: { recipientPublicKey: fakePublicKey("recipient-pk") },
+        });
+        expect(res.statusCode).toBe(404);
+      });
+    });
   });
 
   describe("POST /api/links/:slug/claim", () => {

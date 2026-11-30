@@ -201,6 +201,8 @@ export function registerLinkRoutes(server: FastifyInstance): void {
     }
   );
 
+  // Request links always carry an expiry (default 168h, 24-720h via expiresInHours) and may carry
+  // claim policies (claimLoginPolicy/claimPinPolicy) that shape the claim page.
   // Design spec §4.1: the initiator here becomes the link's owner and therefore the party
   // charged for quota once content flows (lib/quota.ts already keys everything off
   // Link.ownerId, unchanged by this endpoint) — the eventual recipient is unknown at creation
@@ -216,13 +218,21 @@ export function registerLinkRoutes(server: FastifyInstance): void {
             // See POST /api/links above for the sizing rationale.
             ownerNote: { type: ["string", "null"], maxLength: 2000 },
             retentionDays: { type: ["integer", "null"] },
+            claimLoginPolicy: { type: ["string", "null"], enum: ["hide", "require", null] },
+            claimPinPolicy: { type: ["string", "null"], enum: ["hide", "require", null] },
+            expiresInHours: { type: "integer", minimum: 24, maximum: 720 },
           },
         },
       },
     },
     async (request, reply) => {
-      const { ownerNote, retentionDays } = request.body ?? {};
-      const resolvedRetention = resolveRetentionDays(retentionDays, null); // permanent by default
+      const { ownerNote, retentionDays, claimLoginPolicy, claimPinPolicy, expiresInHours } =
+        request.body ?? {};
+      if (claimLoginPolicy === "require" && claimPinPolicy) {
+        return reply.status(400).send({ error: "PIN policy cannot be set when login is required" });
+      }
+      const expiresAt = new Date(Date.now() + (expiresInHours ?? 168) * 3600_000);
+      const resolvedRetention = resolveRetentionDays(retentionDays, expiresAt);
       if (typeof resolvedRetention !== "number") {
         return reply.status(400).send(resolvedRetention);
       }
@@ -249,6 +259,9 @@ export function registerLinkRoutes(server: FastifyInstance): void {
           mode: "permanent",
           visibility: "public",
           retentionDays: resolvedRetention,
+          expiresAt,
+          claimLoginPolicy: claimLoginPolicy ?? null,
+          claimPinPolicy: claimPinPolicy ?? null,
           ownerNote: ownerNote ?? undefined,
           recipientPublicKey: null,
         },
