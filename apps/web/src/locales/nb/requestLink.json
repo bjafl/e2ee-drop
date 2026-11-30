@@ -29,6 +29,7 @@
     "label": "Utløper etter",
     "h24": "24 timer",
     "h168": "7 dager",
-    "h720": "30 dager"
+    "h720": "30 dager",
+    "hint": "Lenken og filer som er sendt gjennom den, slettes når den utløper."
   }
 }

@@ -49,6 +49,8 @@ export function RequestLinkPage() {
     if (choice === "require") setPinPolicy("choose");
   };
 
+  const clampRetention = (value: number, max: number) => Math.min(Math.max(value, 1), max);
+
   const changeExpiry = (hours: number) => {
     setExpiresInHours(hours);
     const max = Math.min(Math.floor(hours / 24), RETENTION_DAYS_MAX_PLACEHOLDER);
@@ -124,7 +126,9 @@ export function RequestLinkPage() {
                 min={1}
                 max={retentionMax}
                 value={retentionDays}
-                onChange={(e) => setRetentionDays(e.target.value === "" ? "" : Number(e.target.value))}
+                onChange={(e) =>
+                  setRetentionDays(e.target.value === "" ? "" : clampRetention(Number(e.target.value), retentionMax))
+                }
                 className="w-full rounded border p-2 text-sm"
               />
             </div>
@@ -172,6 +176,7 @@ export function RequestLinkPage() {
                   </option>
                 ))}
               </select>
+              <p className="text-xs text-muted-foreground">{t("expiry.hint")}</p>
             </div>
             <Button onClick={submit}>{t("createButton")}</Button>
           </>

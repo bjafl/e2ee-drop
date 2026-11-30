@@ -99,4 +99,23 @@ describe("RequestLinkPage claim policies and expiry", () => {
     fireEvent.change(screen.getByLabelText(/expires after/i), { target: { value: "24" } });
     expect(retention).toHaveValue(1);
   });
+
+  it("explains that the link and its files are deleted on expiry", () => {
+    render(<RequestLinkPage />);
+    expect(screen.getByText("The link and any files sent through it are deleted when it expires.")).toBeInTheDocument();
+  });
+
+  it("clamps typed retention above the max before sending", async () => {
+    const f = stubFetch();
+    render(<RequestLinkPage />);
+    const retention = screen.getByLabelText(/delete received files after/i);
+    fireEvent.change(retention, { target: { value: "99" } });
+    expect(retention).toHaveValue(7);
+    fireEvent.change(retention, { target: { value: "0" } });
+    expect(retention).toHaveValue(1);
+    fireEvent.change(retention, { target: { value: "99" } });
+    fireEvent.click(screen.getByRole("button", { name: /create link/i }));
+    await waitFor(() => expect(f).toHaveBeenCalled());
+    expect(sentBody(f)).toMatchObject({ retentionDays: 7 });
+  });
 });

@@ -29,6 +29,7 @@
     "label": "Expires after",
     "h24": "24 hours",
     "h168": "7 days",
-    "h720": "30 days"
+    "h720": "30 days",
+    "hint": "The link and any files sent through it are deleted when it expires."
   }
 }
