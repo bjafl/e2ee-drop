@@ -384,7 +384,8 @@ export async function toLinkStatusResponse(
   const senderInitiatedClaimant = await isSenderInitiatedReceiveCapability(link, userId);
 
   // docs/STATUS.md gap 3: a claimed sender-initiated link is `mode:
-  // "permanent"` (design spec: request links have no fixed expiry) and so can
+  // "permanent"` (it still carries an `expiresAt` since the 2026-11-30 claim
+  // policies spec; only permanent receive links omit one) and so can
   // receive more than one drop over its lifetime — unlike a one-time
   // anonymous link (at most one drop ever). The singular `activeDrop`/`drop`
   // below only ever surfaced an arbitrary `link.drops[0]` (the underlying

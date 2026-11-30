@@ -125,7 +125,7 @@ export interface LinkSummary {
   visibility: LinkVisibility;
   isDefault: boolean;
   createdAt: number; // epoch ms
-  expiresAt?: number; // epoch ms, omitted for permanent links
+  expiresAt?: number; // epoch ms; set for one-time and request links, omitted only for permanent receive links
   revokedAt?: number; // epoch ms, omitted if not revoked
   lastSenderOpenedAt?: number; // epoch ms, omitted if never opened by a sender
   retentionDays: number;

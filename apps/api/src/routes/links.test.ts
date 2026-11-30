@@ -1535,10 +1535,11 @@ describe("link routes", () => {
         expect((await post({ claimPinPolicy: "maybe" })).statusCode).toBe(400);
       });
 
-      it("clamps retention to expiry", async () => {
+      it("rejects retention beyond expiry", async () => {
         const { post } = await setup("reqretclamp");
         const res = await post({ expiresInHours: 24, retentionDays: 2 });
         expect(res.statusCode).toBe(400);
+        expect(res.json().error).toMatch(/expir/i);
       });
 
       it("expired request link cannot be claimed", async () => {
