@@ -4,7 +4,9 @@ import { env } from "../env";
 import { deleteObject, listObjects } from "../lib/storage";
 import { reservationCutoff, scrubDropContent } from "../lib/quota";
 
-// Scrubs (never hard-deletes) an expired one-time link's drop content, so the row survives as
+// Scrubs (never hard-deletes) the drop content of any expired link (one-time, or a send/request
+// link, which is mode "permanent" but always carries an expiresAt; links with expiresAt null never
+// expire and are skipped), so the row survives as
 // the audit trail (design spec §5) instead of the link/drop rows being deleted outright. Identical
 // for anonymous and owned links — scrubDropContent itself handles the owner quota release.
 //
@@ -12,24 +14,24 @@ import { reservationCutoff, scrubDropContent } from "../lib/quota";
 // scrubDropContent never touches fileUploadStatus, and sweepAbandonedUploads (below, run in the
 // same cron tick by main()) hard-deletes any drop still at fileUploadStatus "uploading" past
 // reservationCutoff() by matching on that same field — so a still-uploading/reserved drop on an
-// expired one-time link is left for that sweep to handle, rather than being scrubbed here first
+// expired link is left for that sweep to handle, rather than being scrubbed here first
 // (which would leave it looking "shredded" for one tick before sweepAbandonedUploads then deletes
 // the row anyway, destroying the very audit trail this function exists to preserve).
 export async function runCleanup(): Promise<{ scrubbedLinks: number }> {
   const now = new Date();
 
-  // Expired one-time links that were never used at all (no upload ever started, or
+  // Expired links (any mode) that were never used at all (no upload ever started, or
   // their sole drop was already reaped by sweepAbandonedUploads) have nothing to
   // scrub and nothing worth keeping as an audit trail — delete them outright, the
   // same way this function always did before content-scrubbing existed. Without
   // this, an unused anonymous one-time link (creation is unauthenticated) would live
   // forever once expired.
   await prisma.link.deleteMany({
-    where: { mode: "one-time", expiresAt: { lt: now }, drops: { none: {} } },
+    where: { expiresAt: { lt: now }, drops: { none: {} } },
   });
 
   const expiredLinks = await prisma.link.findMany({
-    where: { mode: "one-time", expiresAt: { lt: now } },
+    where: { expiresAt: { lt: now } },
     include: { drops: true },
   });
 

@@ -86,6 +86,75 @@ describe("runCleanup", () => {
     expect(persistedDrop.contentDeletedAt).not.toBeNull();
   });
 
+  it("deletes an expired permanent request link with no drops", async () => {
+    const owner = await createOwner("perm-req-empty", 0n);
+    await prisma.link.create({
+      data: {
+        ownerId: owner.id,
+        slug: "expired-perm-empty",
+        mode: "permanent",
+        recipientPublicKey: null,
+        retentionDays: 7,
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    });
+
+    await runCleanup();
+
+    expect(await prisma.link.findUnique({ where: { slug: "expired-perm-empty" } })).toBeNull();
+  });
+
+  it("scrubs drops of an expired permanent request link", async () => {
+    const owner = await createOwner("perm-req-drop", 100_000n);
+    const link = await prisma.link.create({
+      data: {
+        ownerId: owner.id,
+        slug: "expired-perm-drop",
+        mode: "permanent",
+        recipientPublicKey: null,
+        retentionDays: 7,
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    });
+    const drop = await prisma.drop.create({
+      data: {
+        ...dropDefaults,
+        linkId: link.id,
+        s3Key: `${link.id}/perm-a`,
+        fileUploadStatus: "complete",
+        fileEnvelopeStatus: "sealed",
+      },
+    });
+
+    const result = await runCleanup();
+
+    expect(result.scrubbedLinks).toBe(1);
+    const persistedDrop = await prisma.drop.findUniqueOrThrow({ where: { id: drop.id } });
+    expect(persistedDrop.contentDeletedAt).not.toBeNull();
+    expect(deleteObjectMock).toHaveBeenCalledWith(`${link.id}/perm-a`);
+  });
+
+  it("leaves a permanent link with expiresAt null untouched", async () => {
+    const link = await prisma.link.create({
+      data: { slug: "perm-no-expiry", mode: "permanent", recipientPublicKey: "x", retentionDays: 7, expiresAt: null },
+    });
+    await prisma.drop.create({
+      data: {
+        ...dropDefaults,
+        linkId: link.id,
+        s3Key: `${link.id}/perm-b`,
+        fileUploadStatus: "complete",
+        fileEnvelopeStatus: "sealed",
+      },
+    });
+
+    const result = await runCleanup();
+
+    expect(result.scrubbedLinks).toBe(0);
+    expect(await prisma.link.findUnique({ where: { slug: "perm-no-expiry" } })).not.toBeNull();
+    expect(deleteObjectMock).not.toHaveBeenCalled();
+  });
+
   it("treats an owned expired one-time link identically to an anonymous one", async () => {
     const owner = await createOwner("owned-ot", 100_000n);
     const link = await prisma.link.create({
