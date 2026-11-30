@@ -59,7 +59,7 @@ describe("App routing", () => {
         <App />
       </MemoryRouter>
     );
-    expect(screen.getByText("Request a file")).toBeInTheDocument();
+    expect(screen.getByText("Recipient login")).toBeInTheDocument();
   });
 
   it("renders the chooser at /links/new", () => {
