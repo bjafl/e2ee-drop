@@ -196,10 +196,12 @@ after registering. (Verification is only required to *create* links.)
 
 Today a request link is created with `mode: "permanent"` and `expiresAt: null` — it never
 expires. The send-link form gets an **"Expires"** select:
-`1 hour / 24 hours / 7 days (default) / 30 days / Never`.
+`1 hour / 24 hours / 7 days (default) / 30 days`. There is deliberately no "Never": no link may live
+indefinitely (see issue #11).
 
-- API: `POST /api/links/request` accepts `expiresInHours: integer | null` (null/omitted = never;
-  allowed: 1 ≤ n ≤ 720). Server computes `expiresAt`. Store as today's `expiresAt` column.
+- API: `POST /api/links/request` accepts `expiresInHours: integer` (omitted = 168, i.e. 7 days;
+  allowed: 1 ≤ n ≤ 720; null rejected). Server computes `expiresAt`, which is therefore always set
+  for new request links. Store as today's `expiresAt` column.
 - Retention: pass that `expiresAt` into `resolveRetentionDays` (as `/custom` does for one-time
   links), so drop retention can't outlive the link; the form's retention max follows the chosen
   expiry.
@@ -211,7 +213,7 @@ expires. The send-link form gets an **"Expires"** select:
   permanent links always have `expiresAt: null`, so they're unaffected). Add cleanup tests for an
   expired request link with and without drops.
 - Receive links are out of scope: their expiry stays as today (fixed `LINK_EXPIRY_HOURS` for
-  one-time, none for permanent).
+  one-time, none for permanent) — tracked in issue #10.
 
 ## 5. Security notes
 
@@ -242,7 +244,8 @@ expires. The send-link form gets an **"Expires"** select:
 ## 7. Calls made by the spec author (confirm or change)
 
 - Owner-claim rejection applies to all request links, not only "require login".
-- Expiry presets and default (7 days); 30-day ceiling.
+- Expiry presets and default (7 days); 30-day ceiling; no "Never" option (issue #11's principle).
+- Pre-existing request links with `expiresAt: null` are left as-is (no backfill); issue #11 covers them.
 - Expiry is per send link only; receive links unchanged.
 - "Create account" link also shown on the "none" login policy, not only "require".
 
