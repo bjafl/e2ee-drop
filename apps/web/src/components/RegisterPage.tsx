@@ -104,12 +104,11 @@ export function RegisterPage() {
     );
   }
 
-  // Without a returnTo, once the recovery code is confirmed there's nowhere
-  // established to send the user yet: this codebase has no logged-in "my account" landing page (that
-  // arrives in Plan 3) and no page here uses useNavigate — CreateLinkPage and
-  // UploadPage both end on a bare terminal message after success rather than
-  // redirecting. We follow that same pattern deliberately rather than invent a
-  // redirect target that doesn't exist yet.
+  // With a returnTo, confirming the recovery code navigates there (see the
+  // confirm button above). Without one there is nowhere established to send
+  // the user yet: this codebase has no logged-in "my account" landing page
+  // (that arrives in Plan 3), so we end on a bare terminal message, as
+  // CreateLinkPage and UploadPage do, rather than invent a redirect target.
   if (confirmed) return <p>{t("register.title")} ✓</p>;
 
   return (

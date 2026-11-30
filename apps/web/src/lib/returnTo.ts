@@ -5,6 +5,10 @@
 // by browsers).
 export function safeReturnTo(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  // Backslashes and control chars (tab/newline are stripped by URL parsers,
+  // turning "/\t/evil.com" into "//evil.com") are never legitimate here.
+  // eslint-disable-next-line no-control-regex -- intentional
+  if (value.includes("\\") || /[\x00-\x1f\x7f]/.test(value)) return null;
   return value;
 }
