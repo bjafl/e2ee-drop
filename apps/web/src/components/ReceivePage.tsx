@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { decodeBase64, encodeBase64 } from "tweetnacl-util";
 import nacl from "tweetnacl";
+import { cn } from "cn";
 import type {
   DownloadUrlResponse,
   DropSummary,
@@ -529,7 +530,7 @@ function ReceivePageForLink() {
   }
 
   if (mode === "claim") {
-    return <ClaimView slug={slug!} saveLink={saveLink} onClaimed={setLink} t={t} />;
+    return <ClaimView slug={slug!} link={link} saveLink={saveLink} onClaimed={setLink} t={t} />;
   }
 
   if (mode === "none") {
@@ -728,11 +729,13 @@ function ReceivePageForLink() {
 // render it).
 function ClaimView({
   slug,
+  link,
   saveLink,
   onClaimed,
   t,
 }: {
   slug: string;
+  link: LinkStatusResponse;
   saveLink: (slug: string, privateKey: string, expiresAt: number, pin?: string) => Promise<void>;
   onClaimed: (link: LinkStatusResponse) => void;
   t: (key: string) => string;
@@ -740,6 +743,16 @@ function ClaimView({
   const { user } = useAuth();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const loginPolicy = link.claimLoginPolicy;
+  const pinPolicy = link.claimPinPolicy;
+  const showAccountOption = loginPolicy !== "hide";
+  const showAnonymousOption = loginPolicy !== "require";
+  // Under "require" login only the account path is offered; "hide" removes the
+  // account button/links (anonymous only).
+  const claimError = (status: number) =>
+    loginPolicy === "require" && (status === 401 || status === 403)
+      ? t("errors.loginRequired")
+      : t("errors.claimFailed");
 
   const claimAnonymously = async () => {
     setError(null);
@@ -763,13 +776,13 @@ function ClaimView({
       body: JSON.stringify({ recipientPublicKey: encodeBase64(keyPair.publicKey) }),
     });
     if (!res.ok) {
-      setError(t("errors.claimFailed"));
+      setError(claimError(res.status));
       return;
     }
-    // Permanent by default (the request-link flow has no fixed expiry) — a
-    // far-future expiry keeps useLocalLinks' own pruning from dropping it
-    // prematurely.
-    await saveLink(slug, encodeBase64(keyPair.secretKey), Date.now() + 365 * 24 * 60 * 60 * 1000, pin || undefined);
+    // Request links expire server-side (link.expiresAt); keep the local key
+    // until then. Fall back to a far-future expiry for links without one so
+    // useLocalLinks' own pruning doesn't drop it prematurely.
+    await saveLink(slug, encodeBase64(keyPair.secretKey), link.expiresAt ?? Date.now() + 365 * 24 * 60 * 60 * 1000, pinPolicy === "hide" ? undefined : pin || undefined);
     const statusRes = await fetch(`/api/links/${slug}`);
     // No drop exists yet immediately after claiming, so this is a harmless
     // no-op today — called anyway for consistency with the main status-fetch
@@ -794,13 +807,31 @@ function ClaimView({
       body: JSON.stringify({ recipientPublicKey: user.publicKey }),
     });
     if (!res.ok) {
-      setError(t("errors.claimFailed"));
+      setError(claimError(res.status));
       return;
     }
     const statusRes = await fetch(`/api/links/${slug}`);
     fetch(`/api/links/${slug}/mark-receiver-opened`, { method: "POST" }).catch(() => {});
     onClaimed(await statusRes.json());
   };
+
+  if (link.viewerIsOwner) {
+    return (
+      <PageContainer width="narrow">
+        <Card role="status">
+          <CardContent className="flex flex-col gap-3">
+            <p>{t("ownerNotice")}</p>
+            <Link to={`/send/${slug}`} className="self-start font-medium text-primary hover:text-primary-hover">
+              {t("ownerNoticeLink")}
+            </Link>
+          </CardContent>
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  const returnTo = { returnTo: `/receive/${slug}` };
+  const pinRequired = pinPolicy === "require";
 
   return (
     <PageContainer width="narrow">
@@ -812,7 +843,8 @@ function ClaimView({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={cn("grid gap-4", showAccountOption && showAnonymousOption && "md:grid-cols-2")}>
+          {showAccountOption && (
           <ChoiceCard
             icon={<UserRound aria-hidden="true" />}
             title={t("claimAccountTitle")}
@@ -824,26 +856,42 @@ function ClaimView({
                 {t("claimWithAccount")}
               </Button>
             ) : (
-              <Link
-                to="/login"
-                state={{ returnTo: `/receive/${slug}` }}
-                className="inline-flex min-h-11 items-center font-medium text-primary hover:text-primary-hover sm:min-h-0"
-              >
-                {t("logInToClaimWithAccount")}
-              </Link>
+              <>
+                {loginPolicy === "require" && <p className="text-sm">{t("loginRequiredExplanation")}</p>}
+                <div className="flex flex-wrap gap-x-4">
+                  <Link
+                    to="/login"
+                    state={returnTo}
+                    className="inline-flex min-h-11 items-center font-medium text-primary hover:text-primary-hover sm:min-h-0"
+                  >
+                    {t("logInToClaimWithAccount")}
+                  </Link>
+                  <Link
+                    to="/register"
+                    state={returnTo}
+                    className="inline-flex min-h-11 items-center font-medium text-primary hover:text-primary-hover sm:min-h-0"
+                  >
+                    {t("createAccount")}
+                  </Link>
+                </div>
+              </>
             )}
           </ChoiceCard>
+          )}
+          {showAnonymousOption && (
           <ChoiceCard
             icon={<Monitor aria-hidden="true" />}
             title={t("claimBrowserTitle")}
             points={[t("claimBrowserPoint1"), t("claimBrowserPoint2")]}
           >
             <p className="text-xs leading-4 text-muted-foreground">{t("anonymousClaimWarning")}</p>
+            {pinPolicy !== "hide" && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="claim-pin">
                 {t("pinLabel")}
-                <span className="font-normal text-muted-foreground">{t("optional")}</span>
+                {!pinRequired && <span className="font-normal text-muted-foreground">{t("optional")}</span>}
               </Label>
+              {pinRequired && <FieldHint>{t("pinRequiredHint")}</FieldHint>}
               <Input
                 id="claim-pin"
                 type="password"
@@ -852,14 +900,22 @@ function ClaimView({
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
                 placeholder={t("pinPlaceholder")}
+                required={pinRequired}
                 className="max-w-48 tabular-nums"
               />
               <FieldHint>{t("pinWarning")}</FieldHint>
             </div>
-            <Button variant="secondary" className="h-11 w-full sm:h-9" onClick={claimAnonymously}>
+            )}
+            <Button
+              variant="secondary"
+              className="h-11 w-full sm:h-9"
+              onClick={claimAnonymously}
+              disabled={pinRequired && pin.trim() === ""}
+            >
               {t("claimAnonymously")}
             </Button>
           </ChoiceCard>
+          )}
         </div>
       </div>
     </PageContainer>

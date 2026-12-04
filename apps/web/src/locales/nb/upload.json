@@ -16,6 +16,7 @@
   "dropInstructions": "Dra filer hit, eller velg filer",
   "removeFile": "Fjern {{name}}",
   "retentionInfo": "Filene slettes automatisk {{days}} dager etter at de er sendt.",
+  "retentionInfoWithExpiry": "Filer slettes {{days}} dager etter at de er sendt, eller når lenken utløper {{date}}, det som kommer først.",
   "encrypting": "Krypterer …",
   "uploading": "Laster opp …",
   "anonymousConsentTitle": "Send uten en konto?",

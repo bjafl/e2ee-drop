@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { HomePage } from "@/components/HomePage";
 import { CreateLinkPage } from "@/components/CreateLinkPage";
@@ -11,6 +11,7 @@ import { ConfirmPasswordResetPage } from "@/components/ConfirmPasswordResetPage"
 import { VerifyEmailPage } from "@/components/VerifyEmailPage";
 import { ContactsPage } from "@/components/ContactsPage";
 import { NewLinkPage } from "@/components/NewLinkPage";
+import { NewLinkChooserPage } from "@/components/NewLinkChooserPage";
 import { RequestLinkPage } from "@/components/RequestLinkPage";
 import { AccountPage } from "@/components/AccountPage";
 import { InboxPage } from "@/components/InboxPage";
@@ -43,8 +44,10 @@ export default function App() {
             <Route path="/send/:slug" element={<UploadPage />} />
             <Route path="/receive/:slug" element={<ReceivePage />} />
             <Route path="/contacts" element={<ContactsPage />} />
-            <Route path="/links/new" element={<NewLinkPage />} />
-            <Route path="/links/request" element={<RequestLinkPage />} />
+            <Route path="/links/new" element={<NewLinkChooserPage />} />
+            <Route path="/links/new/receive" element={<NewLinkPage />} />
+            <Route path="/links/new/send" element={<RequestLinkPage />} />
+            <Route path="/links/request" element={<Navigate to="/links/new/send" replace />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/inbox" element={<InboxPage />} />
             <Route path="/register" element={<RegisterPage />} />

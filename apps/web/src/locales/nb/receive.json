@@ -39,8 +39,14 @@
     "storageUnavailable": "Nettleseren kan ikke lagre nøkkelen (privat modus, eller lagring er blokkert eller full). Da ville nøkkelen bare ligget i minnet til denne fanen, og det kan ikke angres. Slå på lagring eller bruk en annen nettleser, og prøv igjen.",
     "messageAlreadyRevealed": "Meldingen er allerede vist og er ikke lenger tilgjengelig.",
     "messageDecryptFailed": "Meldingen kunne ikke dekrypteres, og den er allerede slettet for godt fra serveren.",
-    "revealFailed": "Kunne ikke vise meldingen. Prøv igjen."
+    "revealFailed": "Kunne ikke vise meldingen. Prøv igjen.",
+    "loginRequired": "Du må være innlogget med din egen konto for å aktivere denne lenken."
   },
+  "ownerNotice": "Dette er din egen send-lenke – del den med mottakeren.",
+  "ownerNoticeLink": "Tilbake til send-lenken din",
+  "loginRequiredExplanation": "Avsenderen har bedt deg logge inn eller opprette konto for å motta dette.",
+  "createAccount": "Opprett konto",
+  "pinRequiredHint": "Avsenderen krever PIN",
   "subtitleBrowser": "Filer som sendes til lenken, dekrypteres her, i denne nettleseren.",
   "subtitleAccount": "Filer som sendes til lenken, dekrypteres med nøkkelen til kontoen din.",
   "codewordsHeading": "Les ordene høyt for avsenderen",

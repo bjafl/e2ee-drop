@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 const registerMock = vi.fn().mockResolvedValue({ recoveryCode: "ABCD1234EFGH5678IJKL" });
 vi.mock("@/hooks/useAuth", async () => {
@@ -162,5 +162,54 @@ describe("RegisterPage", () => {
     await fillForm(user, "correct horse battery staple");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/registration failed\. please try again\./i);
+  });
+
+  describe("returnTo", () => {
+    const renderAt = (state?: unknown) => {
+      function LoginProbe() {
+        const st = useLocation().state as { returnTo?: string } | null;
+        return <p>login returnTo={st?.returnTo}</p>;
+      }
+      return render(
+        <MemoryRouter initialEntries={[{ pathname: "/register", state }]}>
+          <Routes>
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/login" element={<LoginProbe />} />
+            <Route path="/receive/:slug" element={<p>receive page</p>} />
+          </Routes>
+        </MemoryRouter>
+      );
+    };
+
+    it("navigates to returnTo after the recovery code is confirmed", async () => {
+      const user = userEvent.setup();
+      renderAt({ returnTo: "/receive/abc" });
+      await fillForm(user, "correct horse battery staple");
+      await user.click(await screen.findByRole("button", { name: /saved my recovery code/i }));
+      expect(await screen.findByText("receive page")).toBeInTheDocument();
+    });
+
+    it("keeps the terminal message when there is no returnTo", async () => {
+      const user = userEvent.setup();
+      renderAt();
+      await fillForm(user, "correct horse battery staple");
+      await user.click(await screen.findByRole("button", { name: /saved my recovery code/i }));
+      expect(await screen.findByText(/your account is ready/i)).toBeInTheDocument();
+    });
+
+    it("keeps the terminal message for an unsafe returnTo", async () => {
+      const user = userEvent.setup();
+      renderAt({ returnTo: "//evil.com" });
+      await fillForm(user, "correct horse battery staple");
+      await user.click(await screen.findByRole("button", { name: /saved my recovery code/i }));
+      expect(await screen.findByText(/your account is ready/i)).toBeInTheDocument();
+    });
+
+    it("forwards returnTo through the Log in link", async () => {
+      const user = userEvent.setup();
+      renderAt({ returnTo: "/receive/abc" });
+      await user.click(screen.getByRole("link", { name: /^log in$/i }));
+      expect(await screen.findByText("login returnTo=/receive/abc")).toBeInTheDocument();
+    });
   });
 });

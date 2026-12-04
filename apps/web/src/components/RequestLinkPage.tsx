@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ClaimPolicy } from "@e2ee-drop/shared";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Copy, Info } from "lucide-react";
@@ -25,13 +26,43 @@ i18n.addResourceBundle("nb", "requestLink", requestLinkNb, true, false);
 // this if the documented backend default ever changes.
 const DEFAULT_RETENTION_DAYS_PLACEHOLDER = 1;
 
+// Same stand-in approach as above: the documented DROP_RETENTION_DAYS_MAX
+// default (7) is hardcoded here because no response exposes the operator's
+// configured value before a link exists. Update if the backend default changes.
+const RETENTION_DAYS_MAX_PLACEHOLDER = 7;
+
+const EXPIRY_HOURS_OPTIONS = [24, 168, 720] as const;
+const DEFAULT_EXPIRY_HOURS = 168;
+
+type PolicyChoice = "choose" | ClaimPolicy;
+const toPolicy = (c: PolicyChoice): ClaimPolicy | null => (c === "choose" ? null : c);
+
 export function RequestLinkPage() {
   const { t } = useTranslation("requestLink");
   const [ownerNote, setOwnerNote] = useState("");
   const [retentionDays, setRetentionDays] = useState<number | "">(DEFAULT_RETENTION_DAYS_PLACEHOLDER);
+  const [loginPolicy, setLoginPolicy] = useState<PolicyChoice>("choose");
+  const [pinPolicy, setPinPolicy] = useState<PolicyChoice>("choose");
+  const [expiresInHours, setExpiresInHours] = useState<number>(DEFAULT_EXPIRY_HOURS);
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const pinDisabled = loginPolicy === "require";
+  const retentionMax = Math.min(Math.floor(expiresInHours / 24), RETENTION_DAYS_MAX_PLACEHOLDER);
+
+  const changeLoginPolicy = (choice: PolicyChoice) => {
+    setLoginPolicy(choice);
+    if (choice === "require") setPinPolicy("choose");
+  };
+
+  const clampRetention = (value: number, max: number) => Math.min(Math.max(value, 1), max);
+
+  const changeExpiry = (hours: number) => {
+    setExpiresInHours(hours);
+    const max = Math.min(Math.floor(hours / 24), RETENTION_DAYS_MAX_PLACEHOLDER);
+    if (retentionDays !== "" && retentionDays > max) setRetentionDays(max);
+  };
 
   const submit = async () => {
     setError(null);
@@ -41,6 +72,9 @@ export function RequestLinkPage() {
       body: JSON.stringify({
         ownerNote: ownerNote || undefined,
         retentionDays: retentionDays === "" ? undefined : retentionDays,
+        claimLoginPolicy: toPolicy(loginPolicy),
+        claimPinPolicy: pinDisabled ? null : toPolicy(pinPolicy),
+        expiresInHours,
       }),
     });
     if (!res.ok) {
@@ -131,8 +165,63 @@ export function RequestLinkPage() {
                   inputMode="numeric"
                   className="w-32 tabular-nums"
                   value={retentionDays}
-                  onChange={(e) => setRetentionDays(e.target.value === "" ? "" : Number(e.target.value))}
+                  max={retentionMax}
+                  onChange={(e) =>
+                    setRetentionDays(e.target.value === "" ? "" : clampRetention(Number(e.target.value), retentionMax))
+                  }
                 />
+              </div>
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                <legend className="mb-2 p-0 text-sm font-medium">{t("loginPolicy.legend")}</legend>
+                {(["choose", "hide", "require"] as const).map((c) => (
+                  <label key={c} className="flex cursor-pointer items-center gap-2 text-sm has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50">
+                    <input
+                      type="radio"
+                      name="claimLoginPolicy"
+                      checked={loginPolicy === c}
+                      onChange={() => changeLoginPolicy(c)}
+                      className="size-4 shrink-0 accent-primary"
+                    />
+                    {t(`loginPolicy.${c}`)}
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={pinDisabled}>
+                <legend className="mb-2 p-0 text-sm font-medium">{t("pinPolicy.legend")}</legend>
+                {(["choose", "hide", "require"] as const).map((c) => (
+                  <label key={c} className="flex cursor-pointer items-center gap-2 text-sm has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50">
+                    <input
+                      type="radio"
+                      name="claimPinPolicy"
+                      checked={pinPolicy === c}
+                      onChange={() => setPinPolicy(c)}
+                      className="size-4 shrink-0 accent-primary"
+                    />
+                    {t(`pinPolicy.${c}`)}
+                  </label>
+                ))}
+                {pinDisabled && <FieldHint>{t("pinPolicy.disabledHint")}</FieldHint>}
+              </fieldset>
+              <FieldHint className="flex items-center gap-1">
+                <Info className="size-3.5 shrink-0" aria-hidden="true" />
+                {t("policyHelper")}
+              </FieldHint>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="expiresInHours">{t("expiry.label")}</Label>
+                <select
+                  id="expiresInHours"
+                  value={expiresInHours}
+                  onChange={(e) => changeExpiry(Number(e.target.value))}
+                  aria-describedby="expiresInHours-hint"
+                  className="h-9 w-48 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {EXPIRY_HOURS_OPTIONS.map((h) => (
+                    <option key={h} value={h}>
+                      {t(`expiry.h${h}`)}
+                    </option>
+                  ))}
+                </select>
+                <FieldHint id="expiresInHours-hint">{t("expiry.hint")}</FieldHint>
               </div>
               <Button size="lg" className="mt-2 self-end" onClick={submit}>
                 {t("createButton")}

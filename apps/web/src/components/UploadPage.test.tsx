@@ -203,6 +203,26 @@ describe("UploadPage", () => {
 
   // Step 3 (finding F1): the sender shows the full shared word count, the
   // same count every recipient-side surface shows — not a hardcoded 3.
+  it("shows plain retention copy when the link has no expiry", async () => {
+    renderAt("abc123");
+    expect(await screen.findByText(/automatically deleted 7 days after/i)).toBeInTheDocument();
+    expect(screen.queryByText(/link expires/i)).not.toBeInTheDocument();
+  });
+
+  it("mentions the link expiry in the deletion copy when expiresAt is set", async () => {
+    const expiresAt = Date.now() + 3 * 24 * 60 * 60 * 1000;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...LINK_RESPONSE, expiresAt }) })
+    );
+    renderAt("abc123");
+    expect(
+      await screen.findByText(
+        `Files are deleted 7 days after they're sent, or when this link expires on ${new Date(expiresAt).toLocaleString()}, whichever comes first.`
+      )
+    ).toBeInTheDocument();
+  });
+
   it("shows all CODEWORD_WORD_COUNT words", async () => {
     renderAt("abc123");
     await waitFor(() => {

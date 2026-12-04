@@ -1,5 +1,5 @@
 {
-  "title": "Be om en fil",
+  "title": "Send filer til noen",
   "ownerNoteLabel": "Notat til mottakeren",
   "ownerNotePlaceholder": "Valgfritt notat (ikke kryptert)",
   "ownerNoteWarning": "Dette notatet er ikke kryptert og er synlig for alle med lenken.",
@@ -14,5 +14,26 @@
   "description": "Lag en lenke som mottakeren åpner for å ta imot filen. Nøkkelen lages i mottakerens nettleser, og du sender når lenken er tatt i bruk.",
   "copyLink": "Kopier",
   "copied": "Kopiert",
-  "shareHint": "Send denne lenken til mottakeren."
+  "shareHint": "Send denne lenken til mottakeren.",
+  "loginPolicy": {
+    "legend": "Mottakers innlogging",
+    "choose": "La mottaker velge",
+    "hide": "Skjul innloggingsvalg",
+    "require": "Krev innlogging"
+  },
+  "pinPolicy": {
+    "legend": "PIN for mottakers lokale nøkkel",
+    "choose": "La mottaker velge",
+    "hide": "Skjul PIN",
+    "require": "Krev PIN",
+    "disabledHint": "PIN gjelder bare når mottakeren ikke logger inn."
+  },
+  "policyHelper": "Bare «Krev innlogging» håndheves av serveren; de andre valgene endrer hva mottakeren ser.",
+  "expiry": {
+    "label": "Utløper etter",
+    "h24": "24 timer",
+    "h168": "7 dager",
+    "h720": "30 dager",
+    "hint": "Lenken og filer som er sendt gjennom den, slettes når den utløper."
+  }
 }

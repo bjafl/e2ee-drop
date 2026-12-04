@@ -1,5 +1,5 @@
 {
-  "title": "Request a file",
+  "title": "Send files to someone",
   "ownerNoteLabel": "Note for the recipient",
   "ownerNotePlaceholder": "Optional note (not encrypted)",
   "ownerNoteWarning": "This note is not encrypted and is visible to anyone with the link.",
@@ -14,5 +14,26 @@
   "description": "Create a link the other person opens to receive your file. Their browser generates the key; you send once they've claimed it.",
   "copyLink": "Copy",
   "copied": "Copied",
-  "shareHint": "Send this link to the recipient."
+  "shareHint": "Send this link to the recipient.",
+  "loginPolicy": {
+    "legend": "Recipient login",
+    "choose": "Let recipient choose",
+    "hide": "Hide login option",
+    "require": "Require login"
+  },
+  "pinPolicy": {
+    "legend": "PIN for the recipient's local key",
+    "choose": "Let recipient choose",
+    "hide": "Hide PIN",
+    "require": "Require PIN",
+    "disabledHint": "PIN only applies when the recipient doesn't log in."
+  },
+  "policyHelper": "Only “Require login” is enforced by the server; the other options change what the recipient sees.",
+  "expiry": {
+    "label": "Expires after",
+    "h24": "24 hours",
+    "h168": "7 days",
+    "h720": "30 days",
+    "hint": "The link and any files sent through it are deleted when it expires."
+  }
 }

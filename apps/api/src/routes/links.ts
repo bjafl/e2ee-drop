@@ -201,6 +201,8 @@ export function registerLinkRoutes(server: FastifyInstance): void {
     }
   );
 
+  // Request links always carry an expiry (default 168h, 24-720h via expiresInHours) and may carry
+  // claim policies (claimLoginPolicy/claimPinPolicy) that shape the claim page.
   // Design spec §4.1: the initiator here becomes the link's owner and therefore the party
   // charged for quota once content flows (lib/quota.ts already keys everything off
   // Link.ownerId, unchanged by this endpoint) — the eventual recipient is unknown at creation
@@ -216,13 +218,21 @@ export function registerLinkRoutes(server: FastifyInstance): void {
             // See POST /api/links above for the sizing rationale.
             ownerNote: { type: ["string", "null"], maxLength: 2000 },
             retentionDays: { type: ["integer", "null"] },
+            claimLoginPolicy: { type: ["string", "null"], enum: ["hide", "require", null] },
+            claimPinPolicy: { type: ["string", "null"], enum: ["hide", "require", null] },
+            expiresInHours: { type: "integer", minimum: 24, maximum: 720 },
           },
         },
       },
     },
     async (request, reply) => {
-      const { ownerNote, retentionDays } = request.body ?? {};
-      const resolvedRetention = resolveRetentionDays(retentionDays, null); // permanent by default
+      const { ownerNote, retentionDays, claimLoginPolicy, claimPinPolicy, expiresInHours } =
+        request.body ?? {};
+      if (claimLoginPolicy === "require" && claimPinPolicy) {
+        return reply.status(400).send({ error: "PIN policy cannot be set when login is required" });
+      }
+      const expiresAt = new Date(Date.now() + (expiresInHours ?? 168) * 3600_000);
+      const resolvedRetention = resolveRetentionDays(retentionDays, expiresAt);
       if (typeof resolvedRetention !== "number") {
         return reply.status(400).send(resolvedRetention);
       }
@@ -249,6 +259,9 @@ export function registerLinkRoutes(server: FastifyInstance): void {
           mode: "permanent",
           visibility: "public",
           retentionDays: resolvedRetention,
+          expiresAt,
+          claimLoginPolicy: claimLoginPolicy ?? null,
+          claimPinPolicy: claimPinPolicy ?? null,
           ownerNote: ownerNote ?? undefined,
           recipientPublicKey: null,
         },
@@ -287,6 +300,27 @@ export function registerLinkRoutes(server: FastifyInstance): void {
 
       const link = await getLinkBySlug(request.params.slug);
       if (!link || (await isLinkInactive(link))) return reply.status(404).send({ error: "Link not found" });
+
+      // The initiator activating their own unclaimed link would bind it to their
+      // own key and permanently break the send session (no unclaim path), under
+      // any claim policy.
+      if (link.recipientPublicKey === null && request.user?.id === link.ownerId) {
+        return reply.status(403).send({ error: "You cannot activate your own link" });
+      }
+
+      // "Require login" is the one claim policy that is a real guarantee: the key
+      // must be the claimant's own account key, read from the DB (never trusted
+      // from the client beyond comparing against it).
+      if (link.recipientPublicKey === null && link.claimLoginPolicy === "require") {
+        if (!request.user) return reply.status(401).send({ error: "Log in to activate this link" });
+        const claimant = await prisma.user.findUnique({
+          where: { id: request.user.id },
+          select: { publicKey: true },
+        });
+        if (!claimant || claimant.publicKey !== recipientPublicKey) {
+          return reply.status(403).send({ error: "This link must be activated with your account key" });
+        }
+      }
 
       const { count } = await prisma.link.updateMany({
         where: { id: link.id, recipientPublicKey: null },

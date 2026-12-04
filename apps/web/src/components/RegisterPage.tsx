@@ -1,7 +1,7 @@
 // apps/web/src/components/RegisterPage.tsx
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthCard, FormError, StatusCard } from "@/components/auth/AuthLayout";
 import { useAuth, RegisterError } from "@/hooks/useAuth";
 import { MIN_PASSWORD_LENGTH, isPasswordLongEnough } from "@/lib/passwordPolicy";
+import { safeReturnTo } from "@/lib/returnTo";
 import i18n from "@/i18n";
 import authEn from "@/locales/en/auth.json";
 import authNb from "@/locales/nb/auth.json";
@@ -20,6 +21,11 @@ i18n.addResourceBundle("nb", "auth", authNb, true, false);
 export function RegisterPage() {
   const { t } = useTranslation("auth");
   const { register } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Same contract as LoginPage: callers (e.g. the send-link claim view) pass
+  // `state: { returnTo }` so a new user lands back where they came from.
+  const returnTo = safeReturnTo((location.state as { returnTo?: unknown } | null)?.returnTo);
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [name, setName] = useState("");
@@ -44,7 +50,7 @@ export function RegisterPage() {
         case 409:
           return (
             <>
-              {t("register.errors.inUse")} <Link to="/login">{t("register.errors.inUseLink")}</Link>
+              {t("register.errors.inUse")} <Link to="/login" state={returnTo ? { returnTo } : undefined}>{t("register.errors.inUseLink")}</Link>
             </>
           );
         case 400:
@@ -87,7 +93,18 @@ export function RegisterPage() {
           <p className="rounded-md bg-muted px-4 py-3 text-center font-mono text-lg leading-6 font-medium break-all">
             {recoveryCode}
           </p>
-          <Button size="lg" onClick={() => setConfirmed(true)}>
+          <Button
+            size="lg"
+            onClick={() => {
+              // With a returnTo (e.g. a send link that requires login), go
+              // straight back there instead of the generic "done" card.
+              if (returnTo) {
+                navigate(returnTo, { replace: true });
+                return;
+              }
+              setConfirmed(true);
+            }}
+          >
             {t("register.recoveryConfirm")}
           </Button>
         </div>
@@ -125,7 +142,7 @@ export function RegisterPage() {
       description={t("register.description")}
       footer={
         <>
-          {t("register.haveAccount")} <Link to="/login" className="font-medium">{t("register.loginLink")}</Link>
+          {t("register.haveAccount")} <Link to="/login" state={returnTo ? { returnTo } : undefined} className="font-medium">{t("register.loginLink")}</Link>
         </>
       }
     >

@@ -52,4 +52,22 @@ describe("App routing", () => {
     );
     expect(screen.getByText(/signed in as me/i)).toBeInTheDocument();
   });
+
+  it("redirects /links/request to the send form at /links/new/send", () => {
+    render(
+      <MemoryRouter initialEntries={["/links/request"]}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Recipient login")).toBeInTheDocument();
+  });
+
+  it("renders the chooser at /links/new", () => {
+    render(
+      <MemoryRouter initialEntries={["/links/new"]}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("link", { name: /receive files/i })).toBeInTheDocument();
+  });
 });

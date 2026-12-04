@@ -1,7 +1,7 @@
 // apps/api/src/lib/links.ts
 import { customAlphabet } from "nanoid";
 import { prisma, Prisma, type Link, type Drop } from "@e2ee-drop/db";
-import type { FileUploadStatus, DropSummary, LinkStatusResponse, LinkSummary } from "@e2ee-drop/shared";
+import type { FileUploadStatus, DropSummary, LinkStatusResponse, ClaimPolicy, LinkSummary } from "@e2ee-drop/shared";
 import { env } from "../env";
 import { resolveLocale, deriveCodewords } from "./codewords";
 import { deleteObject } from "./storage";
@@ -384,7 +384,8 @@ export async function toLinkStatusResponse(
   const senderInitiatedClaimant = await isSenderInitiatedReceiveCapability(link, userId);
 
   // docs/STATUS.md gap 3: a claimed sender-initiated link is `mode:
-  // "permanent"` (design spec: request links have no fixed expiry) and so can
+  // "permanent"` (it still carries an `expiresAt` since the 2026-11-30 claim
+  // policies spec; only permanent receive links omit one) and so can
   // receive more than one drop over its lifetime — unlike a one-time
   // anonymous link (at most one drop ever). The singular `activeDrop`/`drop`
   // below only ever surfaced an arbitrary `link.drops[0]` (the underlying
@@ -422,6 +423,10 @@ export async function toLinkStatusResponse(
     ownerNote: link.ownerNote ?? undefined,
     retentionDays: link.retentionDays,
     expiresAt: link.expiresAt?.getTime(),
+    // Claim policies only matter while the link is unclaimed.
+    claimLoginPolicy: link.recipientPublicKey === null ? (link.claimLoginPolicy as ClaimPolicy | null) : null,
+    claimPinPolicy: link.recipientPublicKey === null ? (link.claimPinPolicy as ClaimPolicy | null) : null,
+    viewerIsOwner: userId != null && userId === link.ownerId,
   };
   if (!link.ownerId) return base;
 

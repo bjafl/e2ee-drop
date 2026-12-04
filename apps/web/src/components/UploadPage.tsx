@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useDropzone } from "react-dropzone";
 import nacl from "tweetnacl";
 import {
@@ -264,7 +265,7 @@ export function UploadPage() {
             <p className="max-w-md text-muted-foreground">
               {recipientDisplay ? t("successBodyNamed", { name: recipientDisplay }) : t("successBody")}
             </p>
-            <p className="text-xs text-muted-foreground">{t("retentionInfo", { days: link.retentionDays })}</p>
+            <p className="text-xs text-muted-foreground">{retentionText(t, link)}</p>
           </CardContent>
         </Card>
       </PageContainer>
@@ -416,7 +417,7 @@ export function UploadPage() {
 
           <p className="flex gap-2 text-xs leading-4 text-muted-foreground">
             <Clock aria-hidden="true" className="mt-px size-3.5 shrink-0" />
-            {t("retentionInfo", { days: link.retentionDays })}
+            {retentionText(t, link)}
           </p>
         </aside>
 
@@ -596,6 +597,15 @@ export function UploadPage() {
       </AlertDialog>
     </PageContainer>
   );
+}
+
+// When the link itself expires (sender-initiated request links always do),
+// files can be deleted earlier than retentionDays — say so instead of
+// promising the full retention period.
+function retentionText(t: TFunction, link: { retentionDays: number; expiresAt?: number }): string {
+  return link.expiresAt
+    ? t("retentionInfoWithExpiry", { days: link.retentionDays, date: new Date(link.expiresAt).toLocaleString() })
+    : t("retentionInfo", { days: link.retentionDays });
 }
 
 function initials(name: string): string {

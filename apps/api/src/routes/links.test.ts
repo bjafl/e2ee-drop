@@ -1471,6 +1471,89 @@ describe("link routes", () => {
       const link = await prisma.link.findUniqueOrThrow({ where: { slug } });
       expect(link.ownerNote).toHaveLength(2000);
     });
+
+    describe("claim policies and expiry", () => {
+      const H = 3600_000;
+      async function setup(name: string) {
+        const server = buildServer();
+        const owner = await registerAndGetCookie(server, name);
+        await prisma.user.update({ where: { username: name }, data: { emailVerified: true } });
+        const post = (payload: Record<string, unknown>) =>
+          server.inject({ method: "POST", url: "/api/links/request", payload, cookies: owner.cookies });
+        return { server, post };
+      }
+
+      it("persists claim policies", async () => {
+        const { post } = await setup("reqpolicy1");
+        const res = await post({ claimLoginPolicy: "hide", claimPinPolicy: "require" });
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(link.claimLoginPolicy).toBe("hide");
+        expect(link.claimPinPolicy).toBe("require");
+      });
+
+      it("accepts null policies", async () => {
+        const { post } = await setup("reqpolicynull");
+        const res = await post({ claimLoginPolicy: null, claimPinPolicy: null });
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(link.claimLoginPolicy).toBeNull();
+        expect(link.claimPinPolicy).toBeNull();
+      });
+
+      it("defaults expiry to 168 hours", async () => {
+        const { post } = await setup("reqexpdefault");
+        const res = await post({});
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(Math.abs(link.expiresAt!.getTime() - (Date.now() + 168 * H))).toBeLessThan(60_000);
+      });
+
+      it("honours expiresInHours", async () => {
+        const { post } = await setup("reqexp24");
+        const res = await post({ expiresInHours: 24 });
+        expect(res.statusCode).toBe(200);
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug: res.json().slug } });
+        expect(Math.abs(link.expiresAt!.getTime() - (Date.now() + 24 * H))).toBeLessThan(60_000);
+      });
+
+      it.each([23, 721, 1.5, null, "24"])("rejects expiresInHours=%s", async (value) => {
+        const { post } = await setup("reqexpbad");
+        const res = await post({ expiresInHours: value });
+        expect(res.statusCode).toBe(400);
+      });
+
+      it("rejects require-login combined with a PIN policy", async () => {
+        const { post } = await setup("reqloginpin");
+        const res = await post({ claimLoginPolicy: "require", claimPinPolicy: "hide" });
+        expect(res.statusCode).toBe(400);
+      });
+
+      it("rejects unknown policy values", async () => {
+        const { post } = await setup("reqpolicybad");
+        expect((await post({ claimLoginPolicy: "maybe" })).statusCode).toBe(400);
+        expect((await post({ claimPinPolicy: "maybe" })).statusCode).toBe(400);
+      });
+
+      it("rejects retention beyond expiry", async () => {
+        const { post } = await setup("reqretclamp");
+        const res = await post({ expiresInHours: 24, retentionDays: 2 });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toMatch(/expir/i);
+      });
+
+      it("expired request link cannot be claimed", async () => {
+        const { server, post } = await setup("reqexpired");
+        const { slug } = (await post({})).json();
+        await prisma.link.update({ where: { slug }, data: { expiresAt: new Date(Date.now() - 1000) } });
+        const res = await server.inject({
+          method: "POST",
+          url: `/api/links/${slug}/claim`,
+          payload: { recipientPublicKey: fakePublicKey("recipient-pk") },
+        });
+        expect(res.statusCode).toBe(404);
+      });
+    });
   });
 
   describe("POST /api/links/:slug/claim", () => {
@@ -1494,6 +1577,100 @@ describe("link routes", () => {
       expect(res.statusCode).toBe(200);
       const status = await server.inject({ method: "GET", url: `/api/links/${slug}` });
       expect(status.json().recipientPublicKey).toBe(fakePublicKey("recipient-pk"));
+    });
+
+    describe("claim policies", () => {
+      async function makeOwnerAndLink(username: string, payload: Record<string, unknown> = {}) {
+        const server = buildServer();
+        const owner = await registerAndGetCookie(server, username);
+        await prisma.user.update({ where: { username }, data: { emailVerified: true } });
+        const res = await server.inject({ method: "POST", url: "/api/links/request", payload, cookies: owner.cookies });
+        expect(res.statusCode).toBe(200);
+        return { server, owner, slug: res.json().slug as string };
+      }
+      const claim = (server: ReturnType<typeof buildServer>, slug: string, key: string, cookies?: Record<string, string>) =>
+        server.inject({ method: "POST", url: `/api/links/${slug}/claim`, payload: { recipientPublicKey: key }, cookies });
+
+      it("owner cannot claim own link", async () => {
+        const { server, owner, slug } = await makeOwnerAndLink("policyowner1");
+        const res = await claim(server, slug, owner.publicKey, owner.cookies);
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe("You cannot activate your own link");
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug } });
+        expect(link.recipientPublicKey).toBeNull();
+
+        const stranger = await claim(server, slug, fakePublicKey("policy-stranger"));
+        expect(stranger.statusCode).toBe(200);
+      });
+
+      it("owner cannot claim own link under require login", async () => {
+        const { server, owner, slug } = await makeOwnerAndLink("policyowner2", { claimLoginPolicy: "require" });
+        const res = await claim(server, slug, owner.publicKey, owner.cookies);
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe("You cannot activate your own link");
+      });
+
+      it("require login: anonymous claim → 401", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner3", { claimLoginPolicy: "require" });
+        const res = await claim(server, slug, fakePublicKey("anon-key"));
+        expect(res.statusCode).toBe(401);
+        expect(res.json().error).toBe("Log in to activate this link");
+        const link = await prisma.link.findUniqueOrThrow({ where: { slug } });
+        expect(link.recipientPublicKey).toBeNull();
+      });
+
+      it("require login: logged-in user with foreign key → 403 and link stays claimable", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner4", { claimLoginPolicy: "require" });
+        const user = await registerAndGetCookie(server, "policyclaimant4");
+        const res = await claim(server, slug, fakePublicKey("someone-elses-key"), user.cookies);
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe("This link must be activated with your account key");
+
+        const ok = await claim(server, slug, user.publicKey, user.cookies);
+        expect(ok.statusCode).toBe(200);
+      });
+
+      it("require login: logged-in non-owner with own publicKey → 200", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner5", { claimLoginPolicy: "require" });
+        const user = await registerAndGetCookie(server, "policyclaimant5");
+        const res = await claim(server, slug, user.publicKey, user.cookies);
+        expect(res.statusCode).toBe(200);
+      });
+
+      it("require login: an already-claimed link returns 409, not 401, to an anonymous claim", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner9", { claimLoginPolicy: "require" });
+        const user = await registerAndGetCookie(server, "policyclaimant9");
+        expect((await claim(server, slug, user.publicKey, user.cookies)).statusCode).toBe(200);
+        const res = await claim(server, slug, fakePublicKey("late-anon"));
+        expect(res.statusCode).toBe(409);
+      });
+
+      it("hide login: anonymous claim still allowed", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner6", { claimLoginPolicy: "hide" });
+        const res = await claim(server, slug, fakePublicKey("anon-hide"));
+        expect(res.statusCode).toBe(200);
+      });
+
+      it("GET exposes policies only while unclaimed", async () => {
+        const { server, slug } = await makeOwnerAndLink("policyowner7", { claimLoginPolicy: "hide", claimPinPolicy: "require" });
+        const before = await server.inject({ method: "GET", url: `/api/links/${slug}` });
+        expect(before.json().claimLoginPolicy).toBe("hide");
+        expect(before.json().claimPinPolicy).toBe("require");
+
+        expect((await claim(server, slug, fakePublicKey("policy-claimant7"))).statusCode).toBe(200);
+        const after = await server.inject({ method: "GET", url: `/api/links/${slug}` });
+        expect(after.json().claimLoginPolicy).toBeNull();
+        expect(after.json().claimPinPolicy).toBeNull();
+      });
+
+      it("GET reports viewerIsOwner", async () => {
+        const { server, owner, slug } = await makeOwnerAndLink("policyowner8");
+        const other = await registerAndGetCookie(server, "policyother8");
+        const get = (cookies?: Record<string, string>) => server.inject({ method: "GET", url: `/api/links/${slug}`, cookies });
+        expect((await get(owner.cookies)).json().viewerIsOwner).toBe(true);
+        expect((await get()).json().viewerIsOwner).toBe(false);
+        expect((await get(other.cookies)).json().viewerIsOwner).toBe(false);
+      });
     });
 
     it("rejects a griefer claiming a request link with a malformed recipientPublicKey, leaving it unclaimed", async () => {

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthCard, FormError, StatusCard } from "@/components/auth/AuthLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { safeReturnTo } from "@/lib/returnTo";
 import i18n from "@/i18n";
 import authEn from "@/locales/en/auth.json";
 import authNb from "@/locales/nb/auth.json";
@@ -24,7 +25,7 @@ export function LoginPage() {
   // claim view) pass `state: { returnTo }` when navigating here, so a
   // successful login can send the visitor back to where they actually meant
   // to go instead of leaving them on this page's own terminal message.
-  const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+  const returnTo = safeReturnTo((location.state as { returnTo?: unknown } | null)?.returnTo);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
@@ -72,7 +73,7 @@ export function LoginPage() {
       title={t("login.title")}
       footer={
         <>
-          {t("login.noAccount")} <Link to="/register" className="font-medium">{t("login.registerLink")}</Link>
+          {t("login.noAccount")} <Link to="/register" state={returnTo ? { returnTo } : undefined} className="font-medium">{t("login.registerLink")}</Link>
         </>
       }
     >
