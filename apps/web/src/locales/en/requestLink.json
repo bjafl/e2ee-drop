@@ -11,6 +11,10 @@
   "errors": {
     "createFailed": "Could not create that link. Please try again."
   },
+  "description": "Create a link the other person opens to receive your file. Their browser generates the key; you send once they've claimed it.",
+  "copyLink": "Copy",
+  "copied": "Copied",
+  "shareHint": "Send this link to the recipient.",
   "loginPolicy": {
     "legend": "Recipient login",
     "choose": "Let recipient choose",

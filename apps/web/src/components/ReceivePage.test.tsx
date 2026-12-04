@@ -277,7 +277,7 @@ describe("ReceivePage — anonymous single-drop view", () => {
     renderAt("abc123");
 
     await waitFor(() => {
-      expect(screen.getByText(/pin/i)).toBeInTheDocument();
+      expect(screen.getByText(/protected with a pin/i)).toBeInTheDocument();
     });
     expect(screen.queryByTestId("codewords")).not.toBeInTheDocument();
 
@@ -639,11 +639,11 @@ describe("ReceivePage — claim flow", () => {
 
     renderAt("req123");
     await waitFor(() => {
-      expect(screen.getByText(/claim anonymously/i)).toBeInTheDocument();
+      expect(screen.getByText(/claim in this browser/i)).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByPlaceholderText(/pin/i), { target: { value: "4242" } });
-    fireEvent.click(screen.getByText(/^claim anonymously$/i));
+    fireEvent.click(screen.getByText(/^claim in this browser$/i));
 
     await waitFor(() => {
       expect(saveLinkMock).toHaveBeenCalledWith(
@@ -673,10 +673,10 @@ describe("ReceivePage — claim flow", () => {
 
     renderAt("req123");
     await waitFor(() => {
-      expect(screen.getByText(/claim anonymously/i)).toBeInTheDocument();
+      expect(screen.getByText(/claim in this browser/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText(/^claim anonymously$/i));
+    fireEvent.click(screen.getByText(/^claim in this browser$/i));
 
     await waitFor(() => {
       expect(screen.getByText(/save the decryption key/i)).toBeInTheDocument();
@@ -698,10 +698,10 @@ describe("ReceivePage — claim flow", () => {
 
     renderAt("req123");
     await waitFor(() => {
-      expect(screen.getByText(/claim anonymously/i)).toBeInTheDocument();
+      expect(screen.getByText(/claim in this browser/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText(/^claim anonymously$/i));
+    fireEvent.click(screen.getByText(/^claim in this browser$/i));
 
     await waitFor(() => {
       expect(screen.getByText(/could not claim/i)).toBeInTheDocument();
@@ -740,14 +740,14 @@ describe("ReceivePage — claim flow", () => {
       renderAt("req123");
       await waitFor(() => expect(screen.getByRole("link", { name: /create account/i })).toHaveAttribute("href", "/register"));
       expect(screen.getByRole("link", { name: /log in/i })).toHaveAttribute("href", "/login");
-      expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument();
+      expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument();
     });
 
     it('"hide", logged in: no account button, anonymous section present', async () => {
       authState.user = LOGGED_IN_USER;
       stubLink({ claimLoginPolicy: "hide" });
       renderAt("req123");
-      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument());
       expect(screen.queryByRole("button", { name: /claim with my account/i })).not.toBeInTheDocument();
     });
 
@@ -757,7 +757,7 @@ describe("ReceivePage — claim flow", () => {
       await waitFor(() => expect(screen.getByRole("link", { name: /create account/i })).toBeInTheDocument());
       expect(screen.getByRole("link", { name: /log in/i })).toBeInTheDocument();
       expect(screen.getByText(/sender has asked you to log in or create an account/i)).toBeInTheDocument();
-      expect(screen.queryByText(/^claim anonymously$/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/^claim in this browser$/i)).not.toBeInTheDocument();
     });
 
     it('"require", logged in: only the account button', async () => {
@@ -765,24 +765,24 @@ describe("ReceivePage — claim flow", () => {
       stubLink({ claimLoginPolicy: "require" });
       renderAt("req123");
       await waitFor(() => expect(screen.getByRole("button", { name: /claim with my account/i })).toBeInTheDocument());
-      expect(screen.queryByText(/^claim anonymously$/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/^claim in this browser$/i)).not.toBeInTheDocument();
     });
 
     it("stores the link's expiresAt for an anonymous claim when the server provides one", async () => {
       const expiresAt = Date.now() + 5 * 24 * 60 * 60 * 1000;
       stubLink({ expiresAt });
       renderAt("req123");
-      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
-      fireEvent.click(screen.getByText(/^claim anonymously$/i));
+      await waitFor(() => expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument());
+      fireEvent.click(screen.getByText(/^claim in this browser$/i));
       await waitFor(() => expect(saveLinkMock).toHaveBeenCalledWith("req123", expect.any(String), expiresAt, undefined));
     });
 
     it('PIN "hide": no PIN input and the claim saves without a PIN', async () => {
       const fetchMock = stubLink({ claimPinPolicy: "hide" });
       renderAt("req123");
-      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument());
       expect(screen.queryByPlaceholderText(/pin/i)).not.toBeInTheDocument();
-      fireEvent.click(screen.getByText(/^claim anonymously$/i));
+      fireEvent.click(screen.getByText(/^claim in this browser$/i));
       await waitFor(() => expect(saveLinkMock).toHaveBeenCalledWith("req123", expect.any(String), expect.any(Number), undefined));
       expect(calledUrls(fetchMock)).toContain("/api/links/req123/claim");
     });
@@ -790,8 +790,8 @@ describe("ReceivePage — claim flow", () => {
     it('PIN "require": claim button disabled until a non-blank PIN is typed', async () => {
       stubLink({ claimPinPolicy: "require" });
       renderAt("req123");
-      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
-      const button = screen.getByRole("button", { name: /^claim anonymously$/i });
+      await waitFor(() => expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument());
+      const button = screen.getByRole("button", { name: /^claim in this browser$/i });
       expect(button).toBeDisabled();
       expect(screen.getByText(/pin required by the sender/i)).toBeInTheDocument();
       fireEvent.change(screen.getByPlaceholderText(/pin/i), { target: { value: "   " } });
@@ -803,12 +803,12 @@ describe("ReceivePage — claim flow", () => {
     it("PIN hint is absent under none and hide", async () => {
       stubLink({});
       const { unmount } = renderAt("req123");
-      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument());
       expect(screen.queryByText(/pin required by the sender/i)).not.toBeInTheDocument();
       unmount();
       stubLink({ claimPinPolicy: "hide" });
       renderAt("req123");
-      await waitFor(() => expect(screen.getByText(/^claim anonymously$/i)).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/^claim in this browser$/i)).toBeInTheDocument());
       expect(screen.queryByText(/pin required by the sender/i)).not.toBeInTheDocument();
     });
 

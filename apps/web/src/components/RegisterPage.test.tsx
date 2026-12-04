@@ -194,7 +194,7 @@ describe("RegisterPage", () => {
       renderAt();
       await fillForm(user, "correct horse battery staple");
       await user.click(await screen.findByRole("button", { name: /saved my recovery code/i }));
-      expect(await screen.findByText(/create an account ✓/i)).toBeInTheDocument();
+      expect(await screen.findByText(/your account is ready/i)).toBeInTheDocument();
     });
 
     it("keeps the terminal message for an unsafe returnTo", async () => {
@@ -202,13 +202,13 @@ describe("RegisterPage", () => {
       renderAt({ returnTo: "//evil.com" });
       await fillForm(user, "correct horse battery staple");
       await user.click(await screen.findByRole("button", { name: /saved my recovery code/i }));
-      expect(await screen.findByText(/create an account ✓/i)).toBeInTheDocument();
+      expect(await screen.findByText(/your account is ready/i)).toBeInTheDocument();
     });
 
     it("forwards returnTo through the Log in link", async () => {
       const user = userEvent.setup();
       renderAt({ returnTo: "/receive/abc" });
-      await user.click(screen.getByRole("link", { name: /^already have an account\? log in$/i }));
+      await user.click(screen.getByRole("link", { name: /^log in$/i }));
       expect(await screen.findByText("login returnTo=/receive/abc")).toBeInTheDocument();
     });
   });
